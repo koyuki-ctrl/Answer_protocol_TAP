@@ -8,28 +8,28 @@ Voici un plan d'action **étape par étape**, avec des tâches atomiques (1-2h c
 
 ### Jour 1 : Comprendre et installer
 
-- [ ] **Tâche 1** : Relis le RFC 42TAP **entièrement** (protocol-rfc.html)
+- [x] **Tâche 1** : Relis le RFC 42TAP **entièrement** (protocol-rfc.html)
   - 💡 Conseil : surligne chaque commande (`CONNECT`, `LOOK`, `MOVE`...) et chaque event (`EVT ROOM...`)
   - 💡 Conseil : note sur papier le format exact de chaque message (ex: `OK connected`, `ERR 201 NAME_IN_USE`)
 
-- [ ] **Tâche 2** : Installe Go sur ta machine
+- [x] **Tâche 2** : Installe Go sur ta machine
   - Vérifie avec `go version`
   - 💡 Conseil : prends la dernière version stable
 
-- [ ] **Tâche 3** : Initialise le module Go
+- [x] **Tâche 3** : Initialise le module Go
   - À la racine du projet : `go mod init tap` (ou le nom de ton groupe)
   - 💡 Conseil : ce fichier `go.mod` est obligatoire, il définit ton "module"
 
-- [ ] **Tâche 4** : Teste que Go fonctionne
+- [x] **Tâche 4** : Teste que Go fonctionne
   - Crée un `hello.go` qui affiche "Hello"
   - Lance avec `go run hello.go`
   - Supprime le fichier ensuite
 
-- [ ] **Tâche 5** : Lis le "Tour of Go" en entier (tour.golang.org)
+- [x] **Tâche 5** : Lis le "Tour of Go" en entier (tour.golang.org)
   - 💡 Conseil : fais-le **en 2-3h**, c'est indispensable. Ne saute rien.
   - Concentre-toi sur : structs, interfaces, goroutines, channels, error handling
 
-- [ ] **Tâche 6** : Crée l'arborescence du projet
+- [x] **Tâche 6** : Crée l'arborescence du projet
   ```
   cmd/server/main.go
   cmd/client/cli/main.go
@@ -40,7 +40,7 @@ Voici un plan d'action **étape par étape**, avec des tâches atomiques (1-2h c
   - 💡 Conseil : mets juste un `package main` avec `func main() {}` dans chaque `main.go`
   - 💡 Conseil : `shared/` aura `package shared`
 
-- [ ] **Tâche 7** : Vérifie que tout compile
+- [x] **Tâche 7** : Vérifie que tout compile
   - `go build ./...` doit réussir sans erreur
 
 ✅ **Checkpoint** : tu as un squelette vide qui compile. Passe à la phase 1.
@@ -51,19 +51,19 @@ Voici un plan d'action **étape par étape**, avec des tâches atomiques (1-2h c
 
 ### Jour 2 : Définir les structures de données
 
-- [ ] **Tâche 8** : Dans `shared/structur.go`, crée les structs pour les **commandes**
+- [x] **Tâche 8** : Dans `shared/structur.go`, crée les structs pour les **commandes**
   - Une struct `Command` avec : `Name string`, `Args []string`
   - 💡 Conseil : toutes les commandes du client seront parsées dans cette struct
 
-- [ ] **Tâche 9** : Crée les structs pour les **réponses**
+- [x] **Tâche 9** : Crée les structs pour les **réponses**
   - Une struct `Response` avec : `Success bool`, `Code int`, `Message string`, `Data interface{}`
   - 💡 Conseil : `Data` sera utilisé pour le JSON (room, inventory, etc.)
 
-- [ ] **Tâche 10** : Crée les structs pour les **events**
+- [x] **Tâche 10** : Crée les structs pour les **events**
   - Une struct `Event` avec : `Type string`, `SubType string`, `Data string`
   - Exemple : pour `EVT ROOM PRESENCE ENTER alice` → Type="ROOM", SubType="PRESENCE ENTER", Data="alice"
 
-- [ ] **Tâche 11** : Crée une constante pour tous les codes d'erreur
+- [x] **Tâche 11** : Crée une constante pour tous les codes d'erreur
   - `ErrNameInUse = 201`
   - `ErrNoExit = 301`
   - `ErrItemNotFound = 404`
@@ -74,12 +74,12 @@ Voici un plan d'action **étape par étape**, avec des tâches atomiques (1-2h c
 
 ### Jour 3 : Le parser de protocole
 
-- [ ] **Tâche 12** : Écris une fonction `ParseCommand(line string) (*Command, error)`
+- [x] **Tâche 12** : Écris une fonction `ParseCommand(line string) (*Command, error)`
   - Elle prend une ligne comme `"MOVE north"` et renvoie `Command{Name: "MOVE", Args: ["north"]}`
   - 💡 Conseil : utilise `strings.Fields(line)` pour découper
   - 💡 Conseil : mets le nom en majuscules avec `strings.ToUpper`
 
-- [ ] **Tâche 13** : Écris une fonction `FormatResponse(resp *Response) string`
+- [x] **Tâche 13** : Écris une fonction `FormatResponse(resp *Response) string`
   - Elle renvoie `"OK connected"` ou `"ERR 201 NAME_IN_USE"`
   - 💡 Conseil : utilise `fmt.Sprintf`
 
