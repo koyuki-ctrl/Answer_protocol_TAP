@@ -104,17 +104,17 @@ Voici un plan d'action **étape par étape**, avec des tâches atomiques (1-2h c
 
 ### Jour 4 : Écoute TCP
 
-- [ ] **Tâche 17** : Dans `cmd/server/main.go`, crée un listener TCP
+- [X] **Tâche 17** : Dans `cmd/server/main.go`, crée un listener TCP
   - Utilise `net.Listen("tcp", ":8080")`
   - 💡 Conseil : le port 8080 est un bon choix par défaut
   - 💡 Conseil : gère l'erreur si le port est déjà utilisé
 
-- [ ] **Tâche 18** : Accepte UNE connexion
+- [X] **Tâche 18** : Accepte UNE connexion
   - `conn, err := listener.Accept()`
   - Envoie le greeting : `OK hello proto=1\n`
   - 💡 Conseil : utilise `conn.Write([]byte("OK hello proto=1\n"))`
 
-- [ ] **Tâche 19** : Teste avec `nc` (netcat)
+- [X] **Tâche 19** : Teste avec `nc` (netcat)
   - Dans un terminal : `nc localhost 8080`
   - Tu dois voir `OK hello proto=1`
   - 💡 Conseil : **ne passe pas à la suite tant que ça ne marche pas**
