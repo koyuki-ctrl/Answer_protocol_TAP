@@ -92,7 +92,7 @@ Voici un plan d'action **étape par étape**, avec des tâches atomiques (1-2h c
   - 💡 Conseil : `go test ./shared/...` pour lancer les tests
   - 💡 Conseil : c'est **CRUCIAL**, un parser buggy = tout le projet bug
 
-- [ ] **Tâche 16** : Gère les cas particuliers du parser
+- [X] **Tâche 16** : Gère les cas particuliers du parser
   - `CHAT ROOM Hello world` → Args doit être `["ROOM", "Hello world"]` (pas `["Hello", "world"]`)
   - 💡 Conseil : pour CHAT, le 1er arg est le scope, le reste est le message → utilise `strings.SplitN(line, " ", 3)`
 
