@@ -83,10 +83,10 @@ Voici un plan d'action **étape par étape**, avec des tâches atomiques (1-2h c
   - Elle renvoie `"OK connected"` ou `"ERR 201 NAME_IN_USE"`
   - 💡 Conseil : utilise `fmt.Sprintf`
 
-- [ ] **Tâche 14** : Écris une fonction `FormatEvent(evt *Event) string`
+- [x] **Tâche 14** : Écris une fonction `FormatEvent(evt *Event) string`
   - Elle renvoie `"EVT ROOM PRESENCE ENTER alice"`
 
-- [ ] **Tâche 15** : Écris des **tests unitaires** pour ces 3 fonctions
+- [x] **Tâche 15** : Écris des **tests unitaires** pour ces 3 fonctions
   - Crée `shared/protocol_test.go`
   - Teste au moins 5 cas par fonction (cas normaux + cas d'erreur)
   - 💡 Conseil : `go test ./shared/...` pour lancer les tests

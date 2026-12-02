@@ -8,7 +8,7 @@ import (
 )
 
 func ParseCommand(line string) (*Command, error) {
-	value := strings.Fields(line)
+	value := strings.SplitN(line, " ", 3)
 
 	if len(value) <= 0 {
 		return nil, errors.New("Empty Line")
@@ -34,3 +34,8 @@ func FormatResponse(resp *Response) string {
 	return fmt.Sprintf("ERR %d %s\n", resp.Code, resp.Message)
 }
 
+func FormatEvent(evt *Event) string {
+    parts := []string{"EVT", evt.Type, evt.SubType, evt.Data}
+    result := strings.Join(parts, " ")
+    return strings.TrimSpace(result) + "\n"
+}
