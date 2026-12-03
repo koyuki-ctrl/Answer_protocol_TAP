@@ -2,7 +2,6 @@ package pkg
 
 import (
 	"bufio"
-	"fmt"
 	"log"
 	"net"
 	"strings"
@@ -38,9 +37,11 @@ func (s *Server) handleCommand(conn net.Conn, cmd *shared.Command) {
 		s.handleLook(conn)
 	case "MOVE":
 		s.handleMove(conn, cmd)
+	case "QUIT":
+		s.handleQuit(conn)
 	default:
 		log.Println("WARN COMMAND NOT FOUND")
-		fmt.Fprintln(conn, "COMMAND NOT FOUND")
+		s.sendError(conn, shared.ErrConnectionFailed, "CONNECTION_FAILED")
 	}
 }
 
@@ -178,4 +179,26 @@ func (s *Server) handleMove(conn net.Conn, cmd *shared.Command) {
 	log.Printf("INFO: %s moved %s: %s -> %s", player.Username, direction, oldRoomID, destID)
 
 	s.sendOK(conn, "room="+destID)
+}
+
+func (s *Server) handleQuit(conn net.Conn) {
+	var username string
+	for name, p := range s.Player {
+		if p.Conn == conn {
+			username = name
+			break
+		}
+	}
+
+	s.sendOK(conn, "bye")
+
+	
+
+	if username != "" {
+		delete(s.Player, username)
+		log.Printf("INFO: %s quit the game", username)
+	}
+
+	// 4. TODO tâche 35 : broadcast EVT ROOM PRESENCE LEAVE
+	// aux autres joueurs de la room
 }
