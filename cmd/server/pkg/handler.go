@@ -36,6 +36,8 @@ func (s *Server) handleCommand(conn net.Conn, cmd *shared.Command) {
 		s.handleConnect(conn, cmd)
 	case "LOOK":
 		s.handleLook(conn)
+	case "MOVE":
+		s.handleMove(conn, cmd)
 	default:
 		log.Println("WARN COMMAND NOT FOUND")
 		fmt.Fprintln(conn, "COMMAND NOT FOUND")
@@ -44,12 +46,7 @@ func (s *Server) handleCommand(conn net.Conn, cmd *shared.Command) {
 
 func (s *Server) handleConnect(conn net.Conn, cmd *shared.Command) {
 	if len(cmd.Args) < 1 {
-		resp := shared.Response{
-			Success: false,
-			Code:    shared.ErrConnectionFailed,
-			Message: "CONNECTION_FAILED",
-		}
-		fmt.Fprint(conn, shared.FormatResponse(&resp))
+		s.sendError(conn, shared.ErrConnectionFailed, "CONNECTION_FAILED")
 		log.Printf("WARN CONNECTION_FAILED\n")
 		return
 	}
@@ -65,23 +62,13 @@ func (s *Server) handleConnect(conn net.Conn, cmd *shared.Command) {
 	}
 
 	if len(filtered_username) < 1 || len(filtered_username) > 20 {
-		resp := shared.Response{
-			Success: false,
-			Code:    shared.ErrConnectionFailed,
-			Message: "CONNECTION_FAILED",
-		}
-		fmt.Fprint(conn, shared.FormatResponse(&resp))
+		s.sendError(conn, shared.ErrConnectionFailed, "CONNECTION_FAILED")
 		log.Printf("WARN CONNECTION_FAILED\n")
 		return
 	}
 
 	if _, exists := s.Player[filtered_username[0]]; exists {
-		resp := shared.Response{
-			Success: false,
-			Code:    shared.ErrNameInUse,
-			Message: "NAME_IN_USE",
-		}
-		fmt.Fprint(conn, shared.FormatResponse(&resp))
+		s.sendError(conn, shared.ErrNameInUse, "NAME_IN_USE")
 		log.Printf("WARN Player %s already exist\n", filtered_username[0])
 		return
 	}
@@ -100,11 +87,7 @@ func (s *Server) handleConnect(conn net.Conn, cmd *shared.Command) {
 	s.Player[filtered_username[0]] = player
 	s.connToPlayer[conn] = player
 
-	resp := shared.Response{
-		Success: true,
-		Message: "connected",
-	}
-	fmt.Fprint(conn, shared.FormatResponse(&resp))
+	s.sendOK(conn, "connected")
 }
 
 func (s *Server) handleLook(conn net.Conn) {
@@ -112,24 +95,14 @@ func (s *Server) handleLook(conn net.Conn) {
 	player, exists := s.connToPlayer[conn]
 
 	if !exists {
-		resp := shared.Response{
-			Success: false,
-			Code:    shared.ErrConnectionFailed,
-			Message: "CONNECTION FAILED",
-		}
-		fmt.Fprint(conn, shared.FormatResponse(&resp))
+		s.sendError(conn, shared.ErrConnectionFailed, "CONNECTION_FAILED")
 		log.Printf("WARN CONNECTION_FAILED\n")
 		return
 	}
 
 	room, exists := s.World.Rooms[player.RoomID]
 	if !exists {
-		resp := shared.Response{
-			Success: false,
-			Code:    shared.ErrConnectionFailed,
-			Message: "CONNECTION FAILED",
-		}
-		fmt.Fprint(conn, shared.FormatResponse(&resp))
+		s.sendError(conn, shared.ErrConnectionFailed, "CONNECTION_FAILED")
 		log.Printf("WARN ROOM_NOT_FOUND\n")
 		return
 	}
@@ -153,10 +126,56 @@ func (s *Server) handleLook(conn net.Conn) {
 		"npcs":    room.NPCs,
 	}
 
-	resp := shared.Response{
-		Success: true,
-		Data:    lookData,
-	}
-	fmt.Fprint(conn, shared.FormatResponse(&resp))
+	s.sendJSON(conn, lookData)
 	log.Printf("INFO Player %s call INFO\n", player.Username)
+}
+
+func (s *Server) handleMove(conn net.Conn, cmd *shared.Command) {
+	player, ok := s.connToPlayer[conn]
+	if !ok {
+		s.sendError(conn, shared.ErrConnectionFailed, "CONNECTION_FAILED")
+		return
+	}
+
+	if len(cmd.Args) < 1 {
+		s.sendError(conn, shared.ErrNoExit, "NO_EXIT")
+		log.Printf("WARN NO_EXIT\n")
+		return
+	}
+
+	direction := cmd.Args[:]
+	var filtred_direction []string
+
+	for _, dir := range direction {
+		dir = strings.TrimSpace(dir)
+		if dir != "" {
+			filtred_direction = append(filtred_direction, dir)
+		}
+	}
+
+	currentRoom, ok := s.World.Rooms[player.RoomID]
+	if !ok {
+		s.sendError(conn, shared.ErrConnectionFailed, "CONNECTION_FAILED")
+		log.Printf("ERR: player %s in unknown room %q", player.Username, player.RoomID)
+		return
+	}
+
+	destID, ok := currentRoom.Exits[filtred_direction[0]]
+	if !ok {
+		s.sendError(conn, shared.ErrNoExit, "NO_EXIT")
+		return
+	}
+
+	if _, ok := s.World.Rooms[destID]; !ok {
+		log.Printf("ERR: exit %q of %s points to unknown room %q", direction, currentRoom.ID, destID)
+		s.sendError(conn, shared.ErrNoExit, "NO_EXIT")
+		return
+	}
+
+	oldRoomID := player.RoomID
+	player.RoomID = destID
+
+	log.Printf("INFO: %s moved %s: %s -> %s", player.Username, direction, oldRoomID, destID)
+
+	s.sendOK(conn, "room="+destID)
 }
