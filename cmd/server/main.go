@@ -7,7 +7,7 @@ import (
 )
 
 func main() {
-	srv, err := server.NewServer(shared.PORT)
+	srv, err := pkg.NewServer(shared.PORT)
 	if err != nil {
 		log.Fatalf("ERR Failed to start server: %v", err)
 	}
