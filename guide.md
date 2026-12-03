@@ -172,7 +172,7 @@ Voici un plan d'action **étape par étape**, avec des tâches atomiques (1-2h c
   - 💡 Conseil : utilise `json.Marshal` pour convertir ta struct en JSON
   - 💡 Conseil : pour l'instant, `players`, `items`, `npcs` peuvent être des tableaux vides
 
-- [ ] **Tâche 30** : Implémente `MOVE`
+- [X] **Tâche 30** : Implémente `MOVE`
   - Vérifie que la direction existe dans les exits de la room
   - Sinon → `ERR 301 NO_EXIT`
   - Met à jour la room du joueur
