@@ -1,5 +1,9 @@
 package shared
 
+const (
+	PORT string = ":8080"
+)
+
 type Command struct {
 	Name string
 	Args []string

@@ -119,11 +119,11 @@ Voici un plan d'action **étape par étape**, avec des tâches atomiques (1-2h c
   - Tu dois voir `OK hello proto=1`
   - 💡 Conseil : **ne passe pas à la suite tant que ça ne marche pas**
 
-- [ ] **Tâche 20** : Lis une ligne depuis le client
+- [X] **Tâche 20** : Lis une ligne depuis le client
   - Utilise `bufio.NewScanner(conn)` puis `scanner.Scan()` et `scanner.Text()`
   - 💡 Conseil : **TOUJOURS utiliser un Scanner**, jamais `Read()` brut (sinon problème de buffering TCP)
 
-- [ ] **Tâche 21** : Parse la ligne et réponds
+- [X] **Tâche 21** : Parse la ligne et réponds
   - Si `CONNECT alice` → réponds `OK connected`
   - Sinon → réponds `ERR 900 CONNECTION_FAILED`
 
