@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"log"
 	"net"
+	"strings"
 )
 
 const (
@@ -105,13 +106,46 @@ func (s *Server) handleConnect(conn net.Conn, cmd *Command) {
 			Message: "CONNECTION_FAILED",
 		}
 		fmt.Fprint(conn, FormatResponse(&resp))
+		log.Printf("WARN CONNECTION_FAILED\n")
 		return
 	}
 
-	username := cmd.Args[0]
+	usernames := cmd.Args[:]
+
+	var filtered_username []string
+	for _, username := range usernames {
+		username = strings.TrimSpace(username)
+		if username != "" {
+			filtered_username = append(filtered_username, username)
+		}
+	}
+
+	if len(filtered_username) < 1 || len(filtered_username) > 20 {
+		resp := Response{
+			Success: false,
+			Code:    ErrConnectionFailed,
+			Message: "CONNECTION_FAILED",
+		}
+		fmt.Fprint(conn, FormatResponse(&resp))
+		log.Printf("WARN CONNECTION_FAILED\n")
+		return
+	}
+
+	if _, exists := s.Player[filtered_username[0]]; exists {
+		resp := Response{
+			Success: false,
+			Code:    ErrNameInUse,
+			Message: "NAME_IN_USE",
+		}
+		fmt.Fprint(conn, FormatResponse(&resp))
+		log.Printf("WARN Player %s already exist\n", filtered_username[0])
+		return
+	}
+
+	log.Printf("INFO Player %s Connected\n", filtered_username[0])
 
 	player := &Player{
-		Username:  username,
+		Username:  filtered_username[0],
 		Conn:      conn,
 		RoomID:    "loc.square",
 		Inventory: []string{},
@@ -119,7 +153,7 @@ func (s *Server) handleConnect(conn net.Conn, cmd *Command) {
 		MaxHP:     100,
 	}
 
-	s.Player[username] = player
+	s.Player[filtered_username[0]] = player
 
 	resp := Response{
 		Success: true,

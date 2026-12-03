@@ -144,12 +144,12 @@ Voici un plan d'action **étape par étape**, avec des tâches atomiques (1-2h c
   - `var players = make(map[string]*Player)`
   - 💡 Conseil : **ATTENTION** → cette map sera partagée entre goroutines, il faudra un mutex plus tard
 
-- [ ] **Tâche 25** : Gère la déconnexion propre
+- [X] **Tâche 25** : Gère la déconnexion propre
   - `defer conn.Close()` au début de `handleClient`
   - Quand le scanner renvoie false, le client s'est déconnecté → supprime-le de la map
   - 💡 Conseil : utilise `defer` pour **toujours** fermer la connexion, même en cas d'erreur
 
-- [ ] **Tâche 26** : Teste avec 2 terminaux `nc`
+- [X] **Tâche 26** : Teste avec 2 terminaux `nc`
   - Connecte-toi avec `alice` puis `bob`
   - Vérifie que les 2 peuvent envoyer des commandes
 
@@ -157,7 +157,7 @@ Voici un plan d'action **étape par étape**, avec des tâches atomiques (1-2h c
 
 ### Jour 6 : Les commandes de base
 
-- [ ] **Tâche 27** : Implémente `CONNECT` complètement
+- [X] **Tâche 27** : Implémente `CONNECT` complètement
   - Vérifie que le nom n'est pas déjà pris → sinon `ERR 201 NAME_IN_USE`
   - Stocke le joueur dans la map
   - 💡 Conseil : valide le nom (pas d'espaces, pas vide, max 20 caractères)
