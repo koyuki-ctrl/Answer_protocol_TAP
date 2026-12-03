@@ -162,12 +162,12 @@ Voici un plan d'action **étape par étape**, avec des tâches atomiques (1-2h c
   - Stocke le joueur dans la map
   - 💡 Conseil : valide le nom (pas d'espaces, pas vide, max 20 caractères)
 
-- [ ] **Tâche 28** : Crée un monde minimal **hardcodé** (pas encore de YAML)
+- [X] **Tâche 28** : Crée un monde minimal **hardcodé** (pas encore de YAML)
   - Juste 2 rooms : `loc.square` et `loc.tavern`
   - `loc.square` a un exit `north` vers `loc.tavern`
   - 💡 Conseil : utilise des structs simples pour l'instant
 
-- [ ] **Tâche 29** : Implémente `LOOK`
+- [X] **Tâche 29** : Implémente `LOOK`
   - Renvoie le JSON de la room courante
   - 💡 Conseil : utilise `json.Marshal` pour convertir ta struct en JSON
   - 💡 Conseil : pour l'instant, `players`, `items`, `npcs` peuvent être des tableaux vides

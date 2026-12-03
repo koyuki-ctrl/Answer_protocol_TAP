@@ -1,13 +1,15 @@
 package pkg
 
 import (
-	"net"
 	"log"
+	"net"
 )
 
 type Server struct {
-	Listener net.Listener
-	Player   map[string]*Player
+	Listener     net.Listener
+	Player       map[string]*Player
+	connToPlayer map[net.Conn]*Player
+	World        *World
 }
 
 func NewServer(port string) (*Server, error) {
@@ -16,8 +18,10 @@ func NewServer(port string) (*Server, error) {
 		return nil, err
 	}
 	return &Server{
-		Listener: listner,
-		Player:   make(map[string]*Player),
+		Listener:     listner,
+		Player:       make(map[string]*Player),
+		connToPlayer: make(map[net.Conn]*Player),
+		World:        NewWorld(),
 	}, nil
 }
 
