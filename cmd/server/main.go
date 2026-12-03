@@ -2,13 +2,14 @@ package main
 
 import (
 	"log"
+	"tap/cmd/server/pkg"
 	"tap/shared"
 )
 
 func main() {
-	server, err := shared.NewServer(shared.PORT)
+	srv, err := server.NewServer(shared.PORT)
 	if err != nil {
-		log.Fatalf("Failed to start server: %v", err)
+		log.Fatalf("ERR Failed to start server: %v", err)
 	}
-	server.Start()
+	srv.Start()
 }
