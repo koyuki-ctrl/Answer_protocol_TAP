@@ -131,16 +131,16 @@ Voici un plan d'action **étape par étape**, avec des tâches atomiques (1-2h c
 
 ### Jour 5 : Multi-clients (goroutines)
 
-- [ ] **Tâche 22** : Transforme le serveur pour accepter **plusieurs** clients
+- [X] **Tâche 22** : Transforme le serveur pour accepter **plusieurs** clients
   - Boucle infinie autour de `listener.Accept()`
   - Pour chaque connexion, lance une goroutine : `go handleClient(conn)`
   - 💡 Conseil : c'est LE moment clé où tu utilises `go`
 
-- [ ] **Tâche 23** : Crée une struct `Player`
+- [X] **Tâche 23** : Crée une struct `Player`
   - Champs : `Username string`, `Conn net.Conn`, `RoomID string`, `Inventory []string`
   - 💡 Conseil : cette struct représente un joueur connecté
 
-- [ ] **Tâche 24** : Stocke les joueurs dans une map globale
+- [X] **Tâche 24** : Stocke les joueurs dans une map globale
   - `var players = make(map[string]*Player)`
   - 💡 Conseil : **ATTENTION** → cette map sera partagée entre goroutines, il faudra un mutex plus tard
 
