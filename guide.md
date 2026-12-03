@@ -178,12 +178,12 @@ Voici un plan d'action **étape par étape**, avec des tâches atomiques (1-2h c
   - Met à jour la room du joueur
   - Renvoie `OK room=loc.tavern`
 
-- [ ] **Tâche 31** : Implémente `QUIT`
+- [X] **Tâche 31** : Implémente `QUIT`
   - Renvoie `OK bye`
   - Ferme la connexion
   - Supprime le joueur de la map
 
-- [ ] **Tâche 32** : Crée un **dispatcher** de commandes
+- [X] **Tâche 32** : Crée un **dispatcher** de commandes
   - Une fonction `handleCommand(player *Player, cmd *Command) string`
   - Un `switch cmd.Name` qui appelle la bonne fonction
   - 💡 Conseil : c'est plus propre que des if/else partout
