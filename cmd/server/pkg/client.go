@@ -3,11 +3,13 @@ package pkg
 import (
 	"log"
 	"net"
+	"sync"
 )
 
 type Server struct {
 	Listener     net.Listener
 	Player       map[string]*Player
+	PlayerMutex  sync.RWMutex
 	connToPlayer map[net.Conn]*Player
 	World        *World
 }

@@ -68,32 +68,20 @@ func (s *Server) handleConnect(conn net.Conn, cmd *shared.Command) {
 		return
 	}
 
-	if _, exists := s.Player[filtered_username[0]]; exists {
+	if !s.tryRegisterPlayer(filtered_username[0], conn) {
 		s.sendError(conn, shared.ErrNameInUse, "NAME_IN_USE")
-		log.Printf("WARN Player %s already exist\n", filtered_username[0])
+		log.Printf("WARN NAME_IN_USE")
 		return
 	}
-
-	log.Printf("INFO Player %s Connected\n", filtered_username[0])
-
-	player := &Player{
-		Username:  filtered_username[0],
-		Conn:      conn,
-		RoomID:    "loc.square",
-		Inventory: []string{},
-		HP:        100,
-		MaxHP:     100,
-	}
-
-	s.Player[filtered_username[0]] = player
-	s.connToPlayer[conn] = player
 
 	s.sendOK(conn, "connected")
 }
 
 func (s *Server) handleLook(conn net.Conn) {
 
+	s.PlayerMutex.RLock()
 	player, exists := s.connToPlayer[conn]
+	s.PlayerMutex.RUnlock()
 
 	if !exists {
 		s.sendError(conn, shared.ErrConnectionFailed, "CONNECTION_FAILED")
@@ -109,11 +97,14 @@ func (s *Server) handleLook(conn net.Conn) {
 	}
 
 	playersInRoom := []string{}
+
+	s.PlayerMutex.RLock()
 	for _, p := range s.Player {
 		if p.RoomID == player.RoomID {
 			playersInRoom = append(playersInRoom, p.Username)
 		}
 	}
+	s.PlayerMutex.RUnlock()
 
 	lookData := map[string]any{
 		"room": map[string]any{
@@ -132,7 +123,10 @@ func (s *Server) handleLook(conn net.Conn) {
 }
 
 func (s *Server) handleMove(conn net.Conn, cmd *shared.Command) {
+	s.PlayerMutex.RLock()
 	player, ok := s.connToPlayer[conn]
+	s.PlayerMutex.RUnlock()
+
 	if !ok {
 		s.sendError(conn, shared.ErrConnectionFailed, "CONNECTION_FAILED")
 		return
@@ -154,13 +148,17 @@ func (s *Server) handleMove(conn net.Conn, cmd *shared.Command) {
 		}
 	}
 
+	if len(filtred_direction) <= 0 {
+		s.sendError(conn, shared.ErrNoExit, "NO_EXIT")
+		log.Printf("ERR: NO_EXIT")
+		return
+	}
 	currentRoom, ok := s.World.Rooms[player.RoomID]
 	if !ok {
 		s.sendError(conn, shared.ErrConnectionFailed, "CONNECTION_FAILED")
 		log.Printf("ERR: player %s in unknown room %q", player.Username, player.RoomID)
 		return
 	}
-
 	destID, ok := currentRoom.Exits[filtred_direction[0]]
 	if !ok {
 		s.sendError(conn, shared.ErrNoExit, "NO_EXIT")
@@ -173,32 +171,62 @@ func (s *Server) handleMove(conn net.Conn, cmd *shared.Command) {
 		return
 	}
 
+	s.PlayerMutex.Lock()
 	oldRoomID := player.RoomID
 	player.RoomID = destID
+	s.PlayerMutex.Unlock()
 
 	log.Printf("INFO: %s moved %s: %s -> %s", player.Username, direction, oldRoomID, destID)
 
+	s.PlayerMutex.RLock()
+	leaveTarget := make([]Player, 0)
+	enterTarget := make([]Player, 0)
+	for _, p := range s.Player {
+		if p.Username == player.Username {
+			continue
+		}
+		if p.RoomID == oldRoomID {
+			leaveTarget = append(leaveTarget, *p)
+		}
+		if p.RoomID == destID {
+			enterTarget = append(enterTarget, *p)
+		}
+	}
+	s.PlayerMutex.RUnlock()
+
 	s.sendOK(conn, "room="+destID)
+	for _, target := range leaveTarget {
+		s.sendEvent(target.Conn, "ROOM", "PRESENCE LEAVE", player.Username)
+	}
+	for _, target := range enterTarget {
+		s.sendEvent(target.Conn, "ROOM", "PRESENCE ENTER", player.Username)
+	}
 }
 
 func (s *Server) handleQuit(conn net.Conn) {
-	var username string
-	for name, p := range s.Player {
-		if p.Conn == conn {
-			username = name
-			break
+	username, oldRoomID := s.unregisterPlayer(conn)
+
+	if username == "" {
+		s.sendError(conn, shared.ErrConnectionFailed, "CONNECTION_FAILED")
+		return
+	}
+
+	// 1. Répondre au quitteur (hors verrou)
+	s.sendOK(conn, "bye")
+	log.Printf("INFO: %s quit the game", username)
+
+	// 2. Collecter les autres joueurs de la room (RLock court)
+	s.PlayerMutex.RLock()
+	leaveTarget := make([]*Player, 0)
+	for _, p := range s.Player {
+		if p.RoomID == oldRoomID {
+			leaveTarget = append(leaveTarget, p)
 		}
 	}
+	s.PlayerMutex.RUnlock()
 
-	s.sendOK(conn, "bye")
-
-	
-
-	if username != "" {
-		delete(s.Player, username)
-		log.Printf("INFO: %s quit the game", username)
+	// 3. Broadcaster (hors verrou)
+	for _, target := range leaveTarget {
+		s.sendEvent(target.Conn, "ROOM", "PRESENCE LEAVE", username)
 	}
-
-	// 4. TODO tâche 35 : broadcast EVT ROOM PRESENCE LEAVE
-	// aux autres joueurs de la room
 }
