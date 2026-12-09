@@ -40,7 +40,7 @@ func (s *Server) handleCommand(conn net.Conn, cmd *shared.Command) {
 	case "QUIT":
 		s.handleQuit(conn)
 	default:
-		log.Println("WARN COMMAND NOT FOUND")
+		log.Println("ERROR COMMAND NOT FOUND")
 		s.sendError(conn, shared.ErrConnectionFailed, "CONNECTION_FAILED")
 	}
 }
@@ -48,7 +48,7 @@ func (s *Server) handleCommand(conn net.Conn, cmd *shared.Command) {
 func (s *Server) handleConnect(conn net.Conn, cmd *shared.Command) {
 	if len(cmd.Args) < 1 {
 		s.sendError(conn, shared.ErrConnectionFailed, "CONNECTION_FAILED")
-		log.Printf("WARN CONNECTION_FAILED\n")
+		log.Printf("ERROR CONNECTION_FAILED\n")
 		return
 	}
 
@@ -85,14 +85,14 @@ func (s *Server) handleLook(conn net.Conn) {
 
 	if !exists {
 		s.sendError(conn, shared.ErrConnectionFailed, "CONNECTION_FAILED")
-		log.Printf("WARN CONNECTION_FAILED\n")
+		log.Printf("ERROR CONNECTION_FAILED\n")
 		return
 	}
 
 	room, exists := s.World.Rooms[player.RoomID]
 	if !exists {
 		s.sendError(conn, shared.ErrConnectionFailed, "CONNECTION_FAILED")
-		log.Printf("WARN ROOM_NOT_FOUND\n")
+		log.Printf("ERROR ROOM_NOT_FOUND\n")
 		return
 	}
 
@@ -134,7 +134,7 @@ func (s *Server) handleMove(conn net.Conn, cmd *shared.Command) {
 
 	if len(cmd.Args) < 1 {
 		s.sendError(conn, shared.ErrNoExit, "NO_EXIT")
-		log.Printf("WARN NO_EXIT\n")
+		log.Printf("ERROR NO_EXIT\n")
 		return
 	}
 
@@ -150,7 +150,7 @@ func (s *Server) handleMove(conn net.Conn, cmd *shared.Command) {
 
 	if len(filtred_direction) <= 0 {
 		s.sendError(conn, shared.ErrNoExit, "NO_EXIT")
-		log.Printf("ERR: NO_EXIT")
+		log.Printf("ERR NO_EXIT")
 		return
 	}
 	currentRoom, ok := s.World.Rooms[player.RoomID]
@@ -208,6 +208,7 @@ func (s *Server) handleQuit(conn net.Conn) {
 
 	if username == "" {
 		s.sendError(conn, shared.ErrConnectionFailed, "CONNECTION_FAILED")
+		log.Printf("ERROR CONNECTION_FAILED\n")
 		return
 	}
 
