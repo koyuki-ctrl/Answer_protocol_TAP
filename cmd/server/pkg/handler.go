@@ -179,17 +179,17 @@ func (s *Server) handleMove(conn net.Conn, cmd *shared.Command) {
 	log.Printf("INFO: %s moved %s: %s -> %s", player.Username, direction, oldRoomID, destID)
 
 	s.PlayerMutex.RLock()
-	leaveTarget := make([]Player, 0)
-	enterTarget := make([]Player, 0)
+	leaveTarget := make([]*Player, 0)
+	enterTarget := make([]*Player, 0)
 	for _, p := range s.Player {
 		if p.Username == player.Username {
 			continue
 		}
 		if p.RoomID == oldRoomID {
-			leaveTarget = append(leaveTarget, *p)
+			leaveTarget = append(leaveTarget, p)
 		}
 		if p.RoomID == destID {
-			enterTarget = append(enterTarget, *p)
+			enterTarget = append(enterTarget, p)
 		}
 	}
 	s.PlayerMutex.RUnlock()

@@ -1,669 +1,351 @@
-# Todo-list concrète du projet TAP (MUD en Go)
+# 📘 Guide personnalisé — TAP : Serveur + CLI Bubble Tea (sans World Design)
 
-Voici un plan d'action **étape par étape**, avec des tâches atomiques (1-2h chacune) et des conseils pratiques. Coche chaque case au fur et à mesure.
+Périmètre **strictement** :
+- ✅ Serveur (protocole, commandes, combat, quêtes, groupes, logging)
+- ✅ Client CLI Bubble Tea
+- ✅ **Chargement + validation** du YAML fourni par ton binôme
+- ❌ Pas de GUI
+- ❌ **Pas de world design** : tu ne crées ni rooms, ni NPCs, ni items, ni quêtes dans le YAML
+
+> ⚠️ **Coordination critique** : ton binôme définit le **schéma YAML** (noms de champs, structure des quêtes, IDs). Tu dois **t'en servir tel quel** pour tes structs. **Ne code pas tes structs avant qu'il ait figé le format** — sinon rien ne chargera.
 
 ---
 
-## 🎯 PHASE 0 : Préparation (1 jour)
+## 🎯 PHASE 0 : Préparation (1 jour + coordination)
 
-### Jour 1 : Comprendre et installer
-
-- [x] **Tâche 1** : Relis le RFC 42TAP **entièrement** (protocol-rfc.html)
-  - 💡 Conseil : surligne chaque commande (`CONNECT`, `LOOK`, `MOVE`...) et chaque event (`EVT ROOM...`)
-  - 💡 Conseil : note sur papier le format exact de chaque message (ex: `OK connected`, `ERR 201 NAME_IN_USE`)
-
-- [x] **Tâche 2** : Installe Go sur ta machine
-  - Vérifie avec `go version`
-  - 💡 Conseil : prends la dernière version stable
-
-- [x] **Tâche 3** : Initialise le module Go
-  - À la racine du projet : `go mod init tap` (ou le nom de ton groupe)
-  - 💡 Conseil : ce fichier `go.mod` est obligatoire, il définit ton "module"
-
-- [x] **Tâche 4** : Teste que Go fonctionne
-  - Crée un `hello.go` qui affiche "Hello"
-  - Lance avec `go run hello.go`
-  - Supprime le fichier ensuite
-
-- [x] **Tâche 5** : Lis le "Tour of Go" en entier (tour.golang.org)
-  - 💡 Conseil : fais-le **en 2-3h**, c'est indispensable. Ne saute rien.
-  - Concentre-toi sur : structs, interfaces, goroutines, channels, error handling
-
-- [x] **Tâche 6** : Crée l'arborescence du projet
+- [x] **Tâche 1** : RFC lu
+- [x] **Tâche 2** : Go + `golangci-lint` installés
+- [x] **Tâche 3** : `go mod init tap`
+- [x] **Tâche 4** : Tour of Go
+- [x] **Tâche 5** : Arborescence (variante `cmd/server/pkg/`)
+- [x] **Tâche 6** : `go build ./...` passe
+- [ ] **Tâche 7** : Bubble Tea + Lipgloss + Bubbles installés
   ```
-  cmd/server/main.go
-  cmd/client/cli/main.go
-  cmd/client/gui/main.go
-  shared/structur.go
-  data/world.yaml
+  go get github.com/charmbracelet/bubbletea
+  go get github.com/charmbracelet/lipgloss
+  go get github.com/charmbracelet/bubbles
   ```
-  - 💡 Conseil : mets juste un `package main` avec `func main() {}` dans chaque `main.go`
-  - 💡 Conseil : `shared/` aura `package shared`
-
-- [x] **Tâche 7** : Vérifie que tout compile
-  - `go build ./...` doit réussir sans erreur
-
-✅ **Checkpoint** : tu as un squelette vide qui compile. Passe à la phase 1.
+- [ ] **Tâche 8** : **Sync schéma YAML avec ton binôme**
+  - Il te fournit un **exemple** de `world.yaml`
+  - Vous figez : noms de champs, IDs des rooms, format des quêtes, format des items
+  - 💡 Sans ça, tes structs YAML seront incompatibles → monde vide au chargement
 
 ---
 
-## 🎯 PHASE 1 : Le protocole partagé (2 jours)
+## 🎯 PHASE 1 : Protocole partagé (2 jours)
 
-### Jour 2 : Définir les structures de données
-
-- [x] **Tâche 8** : Dans `shared/structur.go`, crée les structs pour les **commandes**
-  - Une struct `Command` avec : `Name string`, `Args []string`
-  - 💡 Conseil : toutes les commandes du client seront parsées dans cette struct
-
-- [x] **Tâche 9** : Crée les structs pour les **réponses**
-  - Une struct `Response` avec : `Success bool`, `Code int`, `Message string`, `Data interface{}`
-  - 💡 Conseil : `Data` sera utilisé pour le JSON (room, inventory, etc.)
-
-- [x] **Tâche 10** : Crée les structs pour les **events**
-  - Une struct `Event` avec : `Type string`, `SubType string`, `Data string`
-  - Exemple : pour `EVT ROOM PRESENCE ENTER alice` → Type="ROOM", SubType="PRESENCE ENTER", Data="alice"
-
-- [x] **Tâche 11** : Crée une constante pour tous les codes d'erreur
-  - `ErrNameInUse = 201`
-  - `ErrNoExit = 301`
-  - `ErrItemNotFound = 404`
-  - ... (tous ceux du RFC)
-  - 💡 Conseil : mets-les dans un fichier `shared/errors.go`
-
-✅ **Checkpoint** : tu as défini toutes les structures. Rien ne tourne encore, mais c'est normal.
-
-### Jour 3 : Le parser de protocole
-
-- [x] **Tâche 12** : Écris une fonction `ParseCommand(line string) (*Command, error)`
-  - Elle prend une ligne comme `"MOVE north"` et renvoie `Command{Name: "MOVE", Args: ["north"]}`
-  - 💡 Conseil : utilise `strings.Fields(line)` pour découper
-  - 💡 Conseil : mets le nom en majuscules avec `strings.ToUpper`
-
-- [x] **Tâche 13** : Écris une fonction `FormatResponse(resp *Response) string`
-  - Elle renvoie `"OK connected"` ou `"ERR 201 NAME_IN_USE"`
-  - 💡 Conseil : utilise `fmt.Sprintf`
-
-- [x] **Tâche 14** : Écris une fonction `FormatEvent(evt *Event) string`
-  - Elle renvoie `"EVT ROOM PRESENCE ENTER alice"`
-
-- [x] **Tâche 15** : Écris des **tests unitaires** pour ces 3 fonctions
-  - Crée `shared/protocol_test.go`
-  - Teste au moins 5 cas par fonction (cas normaux + cas d'erreur)
-  - 💡 Conseil : `go test ./shared/...` pour lancer les tests
-  - 💡 Conseil : c'est **CRUCIAL**, un parser buggy = tout le projet bug
-
-- [X] **Tâche 16** : Gère les cas particuliers du parser
-  - `CHAT ROOM Hello world` → Args doit être `["ROOM", "Hello world"]` (pas `["Hello", "world"]`)
-  - 💡 Conseil : pour CHAT, le 1er arg est le scope, le reste est le message → utilise `strings.SplitN(line, " ", 3)`
-
-✅ **Checkpoint** : ton parser fonctionne parfaitement, testé. Passe à la phase 2.
+- [x] **Tâche 9** : `Command{Name, Args}`
+- [x] **Tâche 10** : `Response{Success, Code, Message, Data}`
+- [x] **Tâche 11** : `Event{Type, SubType, Data}`
+- [x] **Tâche 12** : `shared/errors.go` (codes du RFC)
+- [x] **Tâche 13** : `ParseCommand` (`SplitN(…, 3)` ✅)
+- [x] **Tâche 14** : `FormatResponse`
+- [x] **Tâche 15** : `FormatEvent`
+- [ ] **Tâche 16** : `shared/protocol_test.go` (5 cas par fonction)
 
 ---
 
-## 🎯 PHASE 2 : Le serveur minimal (3 jours)
+## 🎯 PHASE 2 : Serveur TCP minimal (3 jours)
 
-### Jour 4 : Écoute TCP
-
-- [X] **Tâche 17** : Dans `cmd/server/main.go`, crée un listener TCP
-  - Utilise `net.Listen("tcp", ":8080")`
-  - 💡 Conseil : le port 8080 est un bon choix par défaut
-  - 💡 Conseil : gère l'erreur si le port est déjà utilisé
-
-- [X] **Tâche 18** : Accepte UNE connexion
-  - `conn, err := listener.Accept()`
-  - Envoie le greeting : `OK hello proto=1\n`
-  - 💡 Conseil : utilise `conn.Write([]byte("OK hello proto=1\n"))`
-
-- [X] **Tâche 19** : Teste avec `nc` (netcat)
-  - Dans un terminal : `nc localhost 8080`
-  - Tu dois voir `OK hello proto=1`
-  - 💡 Conseil : **ne passe pas à la suite tant que ça ne marche pas**
-
-- [X] **Tâche 20** : Lis une ligne depuis le client
-  - Utilise `bufio.NewScanner(conn)` puis `scanner.Scan()` et `scanner.Text()`
-  - 💡 Conseil : **TOUJOURS utiliser un Scanner**, jamais `Read()` brut (sinon problème de buffering TCP)
-
-- [X] **Tâche 21** : Parse la ligne et réponds
-  - Si `CONNECT alice` → réponds `OK connected`
-  - Sinon → réponds `ERR 900 CONNECTION_FAILED`
-
-✅ **Checkpoint** : tu peux te connecter avec netcat et faire un CONNECT.
-
-### Jour 5 : Multi-clients (goroutines)
-
-- [X] **Tâche 22** : Transforme le serveur pour accepter **plusieurs** clients
-  - Boucle infinie autour de `listener.Accept()`
-  - Pour chaque connexion, lance une goroutine : `go handleClient(conn)`
-  - 💡 Conseil : c'est LE moment clé où tu utilises `go`
-
-- [X] **Tâche 23** : Crée une struct `Player`
-  - Champs : `Username string`, `Conn net.Conn`, `RoomID string`, `Inventory []string`
-  - 💡 Conseil : cette struct représente un joueur connecté
-
-- [X] **Tâche 24** : Stocke les joueurs dans une map globale
-  - `var players = make(map[string]*Player)`
-  - 💡 Conseil : **ATTENTION** → cette map sera partagée entre goroutines, il faudra un mutex plus tard
-
-- [X] **Tâche 25** : Gère la déconnexion propre
-  - `defer conn.Close()` au début de `handleClient`
-  - Quand le scanner renvoie false, le client s'est déconnecté → supprime-le de la map
-  - 💡 Conseil : utilise `defer` pour **toujours** fermer la connexion, même en cas d'erreur
-
-- [X] **Tâche 26** : Teste avec 2 terminaux `nc`
-  - Connecte-toi avec `alice` puis `bob`
-  - Vérifie que les 2 peuvent envoyer des commandes
-
-✅ **Checkpoint** : plusieurs clients peuvent se connecter en même temps.
-
-### Jour 6 : Les commandes de base
-
-- [X] **Tâche 27** : Implémente `CONNECT` complètement
-  - Vérifie que le nom n'est pas déjà pris → sinon `ERR 201 NAME_IN_USE`
-  - Stocke le joueur dans la map
-  - 💡 Conseil : valide le nom (pas d'espaces, pas vide, max 20 caractères)
-
-- [X] **Tâche 28** : Crée un monde minimal **hardcodé** (pas encore de YAML)
-  - Juste 2 rooms : `loc.square` et `loc.tavern`
-  - `loc.square` a un exit `north` vers `loc.tavern`
-  - 💡 Conseil : utilise des structs simples pour l'instant
-
-- [X] **Tâche 29** : Implémente `LOOK`
-  - Renvoie le JSON de la room courante
-  - 💡 Conseil : utilise `json.Marshal` pour convertir ta struct en JSON
-  - 💡 Conseil : pour l'instant, `players`, `items`, `npcs` peuvent être des tableaux vides
-
-- [X] **Tâche 30** : Implémente `MOVE`
-  - Vérifie que la direction existe dans les exits de la room
-  - Sinon → `ERR 301 NO_EXIT`
-  - Met à jour la room du joueur
-  - Renvoie `OK room=loc.tavern`
-
-- [X] **Tâche 31** : Implémente `QUIT`
-  - Renvoie `OK bye`
-  - Ferme la connexion
-  - Supprime le joueur de la map
-
-- [X] **Tâche 32** : Crée un **dispatcher** de commandes
-  - Une fonction `handleCommand(player *Player, cmd *Command) string`
-  - Un `switch cmd.Name` qui appelle la bonne fonction
-  - 💡 Conseil : c'est plus propre que des if/else partout
-
-✅ **Checkpoint** : tu peux te connecter, faire LOOK, MOVE entre 2 rooms, et QUIT.
+- [x] **Tâche 17** : Listener + `shared.PORT`
+- [x] **Tâche 18** : Greeting `OK hello proto=1`
+- [x] **Tâche 19** : Test `nc`
+- [x] **Tâche 20** : `bufio.Scanner`
+- [x] **Tâche 21** : `go s.clientHandler(conn)`
+- [x] **Tâche 22** : Struct `Player`
+- [x] **Tâche 23** : Maps + `RWMutex`
+- [x] **Tâche 24** : `defer conn.Close()`
+- [x] **Tâche 25** : 2 `nc` testés
+- [x] **Tâche 26** : `CONNECT` via `tryRegisterPlayer` ✅
+- [~] **Tâche 27** : `LOOK` — **double `RLock`** (à fusionner)
+- [~] **Tâche 28** : `MOVE` — `sendEvent` cassé + debug oublié
+- [~] **Tâche 29** : `QUIT` — **3 bugs** (deadlock, `sendOK` sous verrou, broadcast manquant)
+- [x] **Tâche 30** : dispatcher `handleCommand`
 
 ---
 
-## 🎯 PHASE 3 : Les events et le broadcast (2 jours)
+## 🎯 PHASE 3 : Mutex + events (2 jours) 🔴 **BLOQUANT**
 
-### Jour 7 : Les events de présence
+Pattern **universel** à appliquer partout :
+```
+1. Lock court → mutation (via helper)
+2. Unlock
+3. RLock court → collecter []*Player destinataires
+4. RUnlock
+5. sendOK / sendEvent au demandeur
+6. pour chaque target → sendEvent(target.Conn, ...)
+```
 
-- [ ] **Tâche 33** : Ajoute un **mutex** sur la map des joueurs
-  - `var playersMutex sync.RWMutex`
-  - 💡 Conseil : `RLock()` pour lire, `Lock()` pour écrire
-  - 💡 Conseil : **toujours** `defer mutex.Unlock()` après un Lock
+- [x] **Tâche 31** : `tryRegisterPlayer` helper ✅
+- [x] **Tâche 32** : `unregisterPlayer(conn) (username, roomID string)` — **à créer**
+- [x] **Tâche 33** : `send*` hors verrou — ✅ partout **sauf** `handleQuit`
+- [x] **Tâche 34** : `defer Unlock` uniquement dans helpers — ✅ `tryRegisterPlayer` · ❌ `handleQuit`
+- [!] **Tâche 35** : `EVT ROOM PRESENCE ENTER` dans `handleConnect` — **absent**
+- [x] **Tâche 36** : `EVT ROOM PRESENCE LEAVE/ENTER` dans `handleMove` — **cassé** (voir plus bas)
+- [x] **Tâche 37** : `EVT ROOM PRESENCE LEAVE` dans `handleQuit`
+- [x] **Tâche 38** : `sendEvent` — **cassé**, signature inadaptée
+  ```go
+  // À réécrire :
+  func (s *Server) sendEvent(conn net.Conn, eventType, subType, data string) {
+      evt := shared.Event{Type: eventType, SubType: subType, Data: data}
+      fmt.Fprint(conn, shared.FormatEvent(&evt))
+  }
+  ```
+- [x] **Tâche 39** : Test 2 `nc` — broadcast Alice → Bob
 
-- [ ] **Tâche 34** : Quand un joueur entre dans une room, broadcast `EVT ROOM PRESENCE ENTER`
-  - Envoie à **tous les autres joueurs de la room**
-  - 💡 Conseil : parcours la map des joueurs, filtre ceux dans la même room
+### 🔴 Les 4 corrections obligatoires
 
-- [ ] **Tâque 35** : Quand un joueur quitte une room, broadcast `EVT ROOM PRESENCE LEAVE`
-  - À tous les autres joueurs de l'ancienne room
-
-- [ ] **Tâche 36** : Quand un joueur se déconnecte, broadcast `LEAVE` + supprime-le
-  - 💡 Conseil : fais-le dans le `defer` de `handleClient`
-
-- [ ] **Tâche 37** : Teste avec 2 clients `nc`
-  - Alice fait LOOK → elle voit Bob dans la liste
-  - Bob fait MOVE → Alice reçoit `EVT ROOM PRESENCE LEAVE bob`
-  - 💡 Conseil : c'est **magique** quand ça marche pour la première fois 🎉
-
-✅ **Checkpoint** : les joueurs voient les entrées/sorties en temps réel.
-
-### Jour 8 : Le chat
-
-- [ ] **Tâche 38** : Implémente `CHAT ROOM`
-  - Envoie `EVT ROOM CHAT alice Hello` à tous les joueurs de la room
-  - 💡 Conseil : l'expéditeur reçoit aussi son propre message (ou pas, à toi de décider)
-
-- [ ] **Tâche 39** : Implémente `CHAT GLOBAL`
-  - Envoie `EVT GLOBAL CHAT alice Hello` à **tous les joueurs connectés**
-
-- [ ] **Tâche 40** : Implémente `WHO`
-  - Renvoie `OK {"room":["alice","bob"],"server":5}`
-  - 💡 Conseil : compte les joueurs dans la room + total sur le serveur
-
-✅ **Checkpoint** : tu peux chatter entre 2 clients.
+1. **Réécrire `sendEvent`** (5 lignes)
+2. **Corriger la fin de `handleMove`** : `[]*Player`, `target.Conn`, `player.Username`, deux boucles, retirer `fmt.Println`
+3. **Refactorer `handleQuit`** avec `unregisterPlayer` (helper) + `sendOK` hors verrou + broadcast `LEAVE`
+4. **Ajouter `PRESENCE ENTER` dans `handleConnect`** (à `loc.square`, sauf self)
 
 ---
 
-## 🎯 PHASE 4 : Le monde YAML (2 jours)
+## 🎯 PHASE 4 : Consommation du monde YAML (fourni) (2 jours)
 
-### Jour 9 : Chargement du monde
+⚠️ **Ici tu ne crées rien.** Ton binôme te livre `world.yaml` + son schéma. Tu **charges**, **valides**, et **consommes**.
 
-- [ ] **Tâche 41** : Choisis une lib YAML pour Go
-  - 💡 Conseil : `gopkg.in/yaml.v3` est la plus simple
-  - Ajoute-la : `go get gopkg.in/yaml.v3`
+### Jour 9 : Chargement + validation
 
-- [ ] **Tâche 42** : Crée ton fichier `data/world.yaml`
-  - Au moins 8 rooms formant une boucle
-  - Au moins 3 NPCs (dialogue, quest, enemy)
-  - Au moins 4 items
-  - 💡 Conseil : dessine ta carte sur papier AVANT de coder
+- [ ] **Tâche 40** : `go get gopkg.in/yaml.v3`
+- [ ] **Tâche 41** : Structs `World`, `Room`, `NPC`, `Item`, `QuestData` avec tags YAML
+  - 💡 **Reprends exactement** les noms de champs du YAML de ton binôme
+  - 💡 `yaml:"name"`, `yaml:"exits"`, `yaml:"dialogue"`, etc.
+- [ ] **Tâche 42** : `LoadWorld(path) (*World, error)` — `os.ReadFile` + `yaml.Unmarshal`
+- [ ] **Tâche 43** : **Validation au chargement** :
+  - Tous les `exits` pointent vers des rooms existantes
+  - Tous les `NPCs` référencés existent dans `npcs`
+  - Tous les `items` référencés existent dans `items`
+  - Toutes les `quests` référencées existent
+  - Sinon → `log.Fatal` (le serveur ne démarre pas avec un monde cassé)
+- [ ] **Tâche 44** : Test de chargement
+  - `go run ./cmd/server` doit charger le YAML sans erreur
+  - Si erreur → **c'est ton binôme qui corrige son YAML**, pas toi
 
-- [ ] **Tâche 43** : Crée les structs pour charger le YAML
-  - `World`, `Room`, `NPC`, `Item`
-  - 💡 Conseil : utilise des tags YAML : `` Name string `yaml:"name"` ``
+### Jour 10 : Items dynamiques (logique serveur)
 
-- [ ] **Tâche 44** : Écris une fonction `LoadWorld(path string) (*World, error)`
-  - Lit le fichier, parse le YAML, renvoie la struct
-  - 💡 Conseil : `os.ReadFile` + `yaml.Unmarshal`
+- [ ] **Tâche 45** : `items map[string]*Item` — **chaque item a un ID unique**
+  - 💡 **Pas de duplication** : `TAKE` = déplacer l'ID, pas copier
+- [ ] **Tâche 46** : `TAKE` — cherche par ID **ou** nom d'affichage (multi-mots : `TAKE healing potion`)
+- [ ] **Tâche 47** : `DROP` — vérifie l'inventaire, sinon `ERR 404 ITEM_NOT_IN_INVENTORY`
+- [ ] **Tâche 48** : `INVENTORY` — `OK ["item.herbs", "item.bread"]`
+- [ ] **Tâche 49** : `TALK` — dialogue NPC (rotation dans la liste `dialogue` du YAML)
 
-- [ ] **Tâche 45** : Valide le monde au chargement
-  - Vérifie que tous les exits pointent vers des rooms existantes
-  - Vérifie que les NPCs référencés existent
-  - 💡 Conseil : `log.Fatal` si le monde est invalide (le serveur ne doit pas démarrer)
-
-✅ **Checkpoint** : ton monde se charge et est valide.
-
-### Jour 10 : Items et NPCs
-
-- [ ] **Tâche 46** : Implémente un système d'**items uniques**
-  - Chaque item a un ID unique (ex: `item.herbs_1`, `item.herbs_2`)
-  - Un item est soit dans une room, soit dans un inventaire
-  - 💡 Conseil : utilise une map globale `items map[string]*Item`
-  - 💡 Conseil : **jamais** de duplication ! TAKE = déplacer l'ID
-
-- [ ] **Tâche 47** : Implémente `TAKE`
-  - Cherche l'item dans la room (par ID ou par nom)
-  - Le déplace dans l'inventaire du joueur
-  - Renvoie `OK taken=item.herbs_1`
-  - 💡 Conseil : supporte les noms multi-mots : `TAKE healing potion`
-
-- [ ] **Tâche 48** : Implémente `DROP`
-  - Vérifie que l'item est dans l'inventaire → sinon `ERR 404 ITEM_NOT_IN_INVENTORY`
-  - Le déplace dans la room
-  - Renvoie `OK dropped=item.herbs_1`
-
-- [ ] **Tâche 49** : Implémente `INVENTORY`
-  - Renvoie `OK ["item.herbs_1","item.bread_2"]`
-
-- [ ] **Tâche 50** : Implémente `TALK`
-  - Cherche le NPC dans la room
-  - Renvoie une ligne de dialogue aléatoire (ou la suivante dans la liste)
-  - 💡 Conseil : stocke un compteur de dialogue par joueur+NPC
-
-✅ **Checkpoint** : items, inventaire, NPCs fonctionnent.
+✅ **Checkpoint** : items uniques, inventaire, NPCs fonctionnent avec le YAML de ton binôme.
 
 ---
 
-## 🎯 PHASE 5 : Combat et quêtes (3 jours)
+## 🎯 PHASE 5 : Combat + Quêtes (3 jours)
 
-### Jour 11 : Système de combat
+### Jour 11 : Combat (logique serveur)
 
-- [ ] **Tâche 51** : Ajoute des HP aux joueurs
-  - Champ `HP int`, `MaxHP int` dans la struct Player
-  - Initialement 100/100
+- [ ] **Tâche 50** : HP sur Player (100/100) + HP sur NPC (depuis `stats.hp` du YAML)
+- [ ] **Tâche 51** : `STATUS` → `OK {"hp":80,"max_hp":100,"status":"healthy"}`
+- [ ] **Tâche 52** : `ATTACK` — vérifie `hostile: true` dans le YAML (sinon `ERR 405`)
+  - 💡 Formule : `damage = base + rand(min, max)` — **documente-la dans le README**
+- [ ] **Tâche 53** : Contre-attaque NPC + `EVT` broadcast
+- [ ] **Tâche 54** : Mort NPC → retire de la room + `EVT` broadcast
+- [ ] **Tâche 55** : Mort joueur → respawn `loc.square` avec 50 HP
+- [ ] **Tâche 56** : **Documente** initiative / DEFEND / FLEE dans le README
 
-- [ ] **Tâche 52** : Implémente `STATUS`
-  - Renvoie `OK {"hp":80,"max_hp":100,"status":"healthy"}`
-  - 💡 Conseil : status = "healthy" / "wounded" / "critical" / "dead"
+### Jours 12-13 : Quêtes (logique serveur)
 
-- [ ] **Tâche 53** : Implémente `ATTACK`
-  - Vérifie que le NPC est hostile → sinon `ERR 405 NPC_NOT_HOSTILE`
-  - Calcule les dégâts (formule simple : `5 + rand(10)`)
-  - Diminue les HP du NPC
-  - Renvoie `OK {"attacker_hp":80,"target_hp":15,"damage":10,"status":"combat"}`
+⚠️ **Les quêtes elles-mêmes sont dans le YAML de ton binôme.** Toi tu codes la **mécanique**.
 
-- [ ] **Tâche 54** : Gère la mort du NPC
-  - Si HP ≤ 0 → le NPC disparaît de la room
-  - Broadcast un event (tu inventes le format)
-  - 💡 Conseil : documente ton choix dans le README
+- [ ] **Tâche 57** : Struct `PlayerQuest{QuestID, Status, Progress}` par joueur
+  - 💡 Status : `available` (proposée), `active`, `completed`
+- [ ] **Tâche 58** : `QUEST <npc>` — lit la quête du YAML associée au NPC donneur
+  - Si pas de quête ou déjà complétée → `ERR 406 NO_QUEST_AVAILABLE`
+- [ ] **Tâche 59** : `QUESTS` — liste les quêtes actives/complétées du joueur
+- [ ] **Tâche 60** : **Hook progression** dans `TAKE` (fetch) et `ATTACK` (kill)
+  - 💡 Compare l'item pris / le NPC tué avec les objectifs de la quête YAML
+- [ ] **Tâche 61** : **Validation de complétion**
+  - Auto quand objectif atteint, ou via `TALK` au donneur
+  - 💡 Documente le choix dans le README
+- [ ] **Tâche 62** : **Récompense** (item / HP / gold)
+  - 💡 Les récompenses sont définies dans le YAML (`reward: gold_coin`)
+  - 💡 Documente la distribution dans le README
 
-- [ ] **Tâche 55** : Gère la mort du joueur
-  - Si HP ≤ 0 → respawn à la room de départ avec 50 HP
-  - 💡 Conseil : documente ton choix dans le README
-
-- [ ] **Tâche 56** : Ajoute la contre-attaque
-  - Après l'attaque du joueur, le NPC riposte
-  - 💡 Conseil : c'est ton "tour-based combat" minimal
-
-✅ **Checkpoint** : combat fonctionnel, même basique.
-
-### Jours 12-13 : Système de quêtes
-
-- [ ] **Tâche 57** : Définis 2 quêtes dans ton YAML
-  - Ex: "fetch 3 herbs" et "defeat the goblin"
-
-- [ ] **Tâche 58** : Crée une struct `Quest` avec : `ID`, `Description`, `Status`, `Progress`
-
-- [ ] **Tâche 59** : Implémente `QUEST`
-  - Renvoie les infos de la quête disponible auprès du NPC
-  - Si pas de quête → `ERR 406 NO_QUEST_AVAILABLE`
-
-- [ ] **Tâque 60** : Implémente `QUESTS`
-  - Renvoie la liste des quêtes du joueur avec leur progression
-
-- [ ] **Tâche 61** : Implémente la validation des quêtes
-  - Quand le joueur prend un item → vérifie si ça fait progresser une quête
-  - Quand le joueur tue un NPC → idem
-  - 💡 Conseil : hook ces vérifications dans TAKE et ATTACK
-
-- [ ] **Tâche 62** : Gère les récompenses
-  - Quand une quête est complète → donne un item ou des HP
-  - 💡 Conseil : documente ton système dans le README
-
-✅ **Checkpoint** : 2 quêtes fonctionnelles.
+✅ **Checkpoint** : 2 quêtes de ton binôme fonctionnent de bout en bout via tes commandes.
 
 ---
 
-## 🎯 PHASE 6 : Groupes (1 jour)
+## 🎯 PHASE 6 : Groupes + Chat (2 jours)
 
-### Jour 14 : Système de groupes
+- [ ] **Tâche 63** : `Group{ID, Leader, Members []string}`
+- [ ] **Tâche 64** : `GROUP CREATE` → `OK group=g1`
+- [ ] **Tâche 65** : `GROUP INVITE <user>` → `EVT GROUP INVITE <leader>` à l'invité
+- [ ] **Tâche 66** : `GROUP JOIN <leader>` → `EVT GROUP JOIN <user>` aux membres
+- [ ] **Tâche 67** : `GROUP LEAVE` → `EVT GROUP LEAVE <user>` aux membres
+- [ ] **Tâche 68** : `CHAT GLOBAL` → `EVT GLOBAL CHAT <user> <msg>` à tous
+- [ ] **Tâche 69** : `CHAT ROOM` → `EVT ROOM CHAT <user> <msg>` aux voisins
+- [ ] **Tâche 70** : `CHAT GROUP` → `EVT GROUP CHAT <user> <msg>` au groupe
+- [ ] **Tâche 71** : `WHO` → `OK {"room":["alice","bob"],"server":5}`
 
-- [ ] **Tâche 63** : Crée une struct `Group` avec : `ID`, `Members []string`, `Leader string`
-
-- [ ] **Tâche 64** : Implémente `GROUP CREATE`
-  - Crée un groupe avec le joueur comme leader
-  - Renvoie `OK group=group_1`
-
-- [ ] **Tâche 65** : Implémente `GROUP INVITE`
-  - Envoie `EVT GROUP INVITE <leader>` au joueur invité
-
-- [ ] **Tâche 66** : Implémente `GROUP JOIN`
-  - Ajoute le joueur au groupe
-  - Broadcast `EVT GROUP JOIN` aux membres
-
-- [ ] **Tâche 67** : Implémente `GROUP LEAVE`
-  - Retire le joueur du groupe
-  - Broadcast `EVT GROUP LEAVE`
-
-- [ ] **Tâche 68** : Implémente `CHAT GROUP`
-  - Envoie `EVT GROUP CHAT alice Hello` aux membres du groupe
-
-✅ **Checkpoint** : groupes fonctionnels.
+✅ **Checkpoint** : serveur multi-joueurs complet selon le RFC.
 
 ---
 
-## 🎯 PHASE 7 : Client CLI (2 jours)
+## 🎯 PHASE 7 : Client CLI Bubble Tea (3-4 jours)
 
-### Jour 15 : Client CLI de base
+⚠️ **Elm Architecture** : pas de `fmt.Println`, pas de goroutine stdin manuelle. Tout passe par `Model` → `Update` → `View`.
 
-- [ ] **Tâche 69** : Dans `cmd/client/cli/main.go`, connecte-toi au serveur
-  - `net.Dial("tcp", "localhost:8080")`
-  - Reçois le greeting `OK hello proto=1`
+### Jour 14 : Hello world Bubble Tea
 
-- [ ] **Tâche 70** : Envoie `CONNECT alice`
-  - Reçois `OK connected`
+- [ ] **Tâche 72** : Lis le tutoriel officiel Bubble Tea
+  - Comprends `Model` / `Update` / `View`, `tea.Cmd`, `tea.Msg`
+  - 💡 `tea.Cmd` s'exécute **en goroutine** sous le capot
+- [ ] **Tâche 73** : Mini programme "Hello" qui quitte sur `q`/`ctrl+c`
 
-- [ ] **Tâche 71** : Boucle principale : lit stdin et envoie au serveur
-  - `bufio.NewScanner(os.Stdin)` pour lire les commandes
-  - Envoie la ligne au serveur
-  - Affiche la réponse
+### Jour 15 : Connexion + réception
 
-- [ ] **Tâche 72** : Ajoute une goroutine pour recevoir les events
-  - `go func() { ... scanner sur la conn ... }()`
-  - Affiche les events au fur et à mesure
-  - 💡 Conseil : **c'est le point délicat** : 2 goroutines écrivent sur stdout
+- [ ] **Tâche 74** : Struct `Model` du CLI (toutes les données, pas de globales)
+- [ ] **Tâche 75** : `Init()` → `tea.Cmd` qui fait `net.Dial("tcp", ":8080")` et renvoie `connectedMsg`
+- [ ] **Tâche 76** : **Boucle de lecture réseau auto-récurrente**
+  - `waitForLine(conn) tea.Cmd` → `scanner.Scan()` → `lineMsg` ou `errMsg`
+  - Dans `Update` : sur `lineMsg`, traiter **puis re-renvoyer** `waitForLine`
+  - 💡 Sans ce pattern, tu ne reçois qu'un seul message
+- [ ] **Tâche 77** : Parsing des lignes reçues
+  - `OK ` → succès (chercher `connected`, `room=...`, JSON)
+  - `ERR ` → log
+  - `EVT ` → router vers `chat` ou `log`
+  - 💡 **N'utilise pas `shared.ParseCommand`** pour les réponses (format différent)
 
-- [ ] **Tâche 73** : Synchronise l'affichage
-  - Utilise un `sync.Mutex` pour protéger `fmt.Println`
-  - 💡 Conseil : sinon les messages se mélangent à l'écran
+### Jour 16 : Interaction
 
-- [ ] **Tâche 74** : Teste avec 2 CLI + 1 serveur
-  - 3 terminaux : `go run cmd/server`, `go run cmd/client/cli`, `go run cmd/client/cli`
-  - Vérifie que tout fonctionne
+- [ ] **Tâche 78** : `textinput.Model` — `Enter` envoie via `tea.Cmd` (jamais `conn.Write` dans `Update`)
+- [ ] **Tâche 79** : Raccourcis clavier (`bubbles/key`)
+  - `q`/`ctrl+c` → `QUIT` + `tea.Quit`
+  - `l` → `LOOK`, `i` → `INVENTORY`, `Tab` → focus
+  - 💡 Ne pas intercepter si `input.Focused()`
+- [ ] **Tâche 80** : Choix d'interface (documente dans le README)
+  - **Option A (recommandée)** : l'utilisateur tape les **commandes RFC** (`LOOK`, `MOVE north`)
 
-✅ **Checkpoint** : client CLI fonctionnel.
+### Jours 17-18 : Layout Lipgloss
 
-### Jour 16 : Améliorations CLI
+- [ ] **Tâche 81** : Panneaux : Room (haut gauche), Inventory (haut droit), Chat (bas gauche), Log (bas droit), Input (bas)
+- [ ] **Tâche 82** : `tea.WindowSizeMsg` → redimensionne les viewports
+- [ ] **Tâche 83** : Room — parse le JSON de `LOOK`, affiche joliment
+- [ ] **Tâche 84** : Chat — route `EVT GLOBAL/ROOM/GROUP CHAT` vers `chat`
+- [ ] **Tâche 85** : Présence — `EVT ROOM PRESENCE ENTER/LEAVE` met à jour `players`
+- [ ] **Tâche 86** : Rappel des touches en bas (optionnel)
 
-- [ ] **Tâche 75** : Améliore l'affichage
-  - Affiche les events avec des couleurs (lib `github.com/fatih/color`)
-  - Formate le JSON de LOOK joliment
+### Jour 19 : Polish
 
-- [ ] **Tâche 76** : Ajoute une commande `/help` locale
-  - Affiche la liste des commandes disponibles
-  - 💡 Conseil : cette commande n'est pas envoyée au serveur
+- [ ] **Tâche 87** : Déconnexion propre (`scanner.Scan()` false → `conn.Close()` + `tea.Quit`)
+- [ ] **Tâche 88** : Gestion `ERR 900` / `ERR 201` (affiche, ne quitte pas)
+- [ ] **Tâche 89** : Couleurs Lipgloss sobres + capture d'écran dans le README
+- [ ] **Tâche 90** : Test **interopérabilité** avec serveur d'un autre groupe
 
-- [ ] **Tâche 77** : Gère la déconnexion propre
-  - Si le serveur coupe → affiche "Connection lost" et quitte
+### 🚨 Pièges Bubble Tea
 
-✅ **Checkpoint** : CLI confortable à utiliser.
+1. **Bloquer dans `Update`** → CLI figé. Toute I/O passe par `tea.Cmd`.
+2. **`fmt.Println`** → écran corrompu. Tout passe par `View()`.
+3. **`waitForLine` non ré-armé** → un seul message reçu.
+4. **`tea.WindowSizeMsg` au démarrage** → initialise les viewports dessus.
+5. **`textinput` focus + `q`** → conflit. Vérifie `input.Focused()`.
 
----
-
-## 🎯 PHASE 8 : Client GUI (3 jours)
-
-### Jour 17 : Setup GUI
-
-- [ ] **Tâche 78** : Choisis ton toolkit
-  - 💡 Conseil : **Fyne** est le plus simple pour débutant (`fyne.io/fyne/v2`)
-  - Alternatives : Gio, Qt (via binding), web-based
-
-- [ ] **Tâche 79** : Installe Fyne et ses dépendances
-  - `go get fyne.io/fyne/v2`
-  - 💡 Conseil : sur Linux, il faut des libs système (voir doc Fyne)
-
-- [ ] **Tâche 80** : Crée une fenêtre basique
-  - Une fenêtre 800x600 avec un label "Hello"
-  - 💡 Conseil : suis le tutorial Fyne officiel
-
-- [ ] **Tâche 81** : Réutilise la logique du CLI
-  - 💡 Conseil : **NE RÉÉCRIS PAS** la connexion TCP
-  - Crée un package `client/core` avec la logique partagée (connexion, parsing, etc.)
-  - Le CLI et le GUI utilisent ce package
-
-✅ **Checkpoint** : fenêtre GUI qui s'ouvre.
-
-### Jours 18-19 : Interface GUI
-
-- [ ] **Tâche 82** : Crée le layout principal
-  - Zone room (haut gauche)
-  - Zone inventory (haut droite)
-  - Zone chat (bas)
-  - Zone actions (boutons)
-
-- [ ] **Tâche 83** : Affiche la room
-  - Nom, description, exits, joueurs, items, NPCs
-  - Se met à jour après chaque LOOK
-
-- [ ] **Tâche 84** : Ajoute des boutons pour MOVE
-  - Boutons "North", "South", "East", "West" (selon les exits)
-  - 💡 Conseil : grise les boutons si pas d'exit
-
-- [ ] **Tâche 85** : Affiche l'inventaire
-  - Liste des items avec boutons TAKE/DROP
-
-- [ ] **Tâche 86** : Affiche le chat
-  - Sépare GLOBAL / ROOM / GROUP dans des onglets ou zones
-  - Input pour envoyer un message
-
-- [ ] **Tâche 87** : Affiche les counters
-  - Nombre de joueurs dans la room
-  - Nombre total sur le serveur
-
-- [ ] **Tâche 88** : Gère les events en temps réel
-  - Quand un event arrive → met à jour l'UI
-  - 💡 Conseil : **attention** : les updates UI doivent se faire dans la goroutine principale de Fyne
-  - Utilise les channels pour communiquer
-
-✅ **Checkpoint** : GUI complet et fonctionnel.
+✅ **Checkpoint** : CLI TUI fluide, room / inventory / chat / log en temps réel.
 
 ---
 
-## 🎯 PHASE 9 : Logging et robustesse (2 jours)
+## 🎯 PHASE 8 : Logging + Robustesse (2 jours)
 
-### Jour 20 : Logging structuré
-
-- [ ] **Tâche 89** : Choisis une lib de logging
-  - 💡 Conseil : `log/slog` (stdlib depuis Go 1.21) ou `go.uber.org/zap`
-
-- [ ] **Tâche 90** : Log les connexions/déconnexions
-  - Timestamp + IP + username
-
-- [ ] **Tâche 91** : Log toutes les commandes reçues
-  - Username + commande + paramètres
-
-- [ ] **Tâche 92** : Log toutes les réponses envoyées
-  - Username + réponse + code erreur si applicable
-
-- [ ] **Tâche 93** : Log les changements d'état du monde
-  - Item pris/dropped, NPC tué, quête progressée
-
-- [ ] **Tâche 94** : Format JSON pour les logs
-  - 💡 Conseil : `slog` le fait nativement
-
-- [ ] **Tâche 95** : Ajoute des niveaux de log
-  - INFO, WARN, ERROR
-  - 💡 Conseil : WARN pour les commandes invalides, ERROR pour les crashs
-
-### Jour 21 : Détection d'abus et robustesse
-
-- [ ] **Tâche 96** : Détecte le command flooding
-  - Compte les commandes par seconde par joueur
-  - Si > 10/sec → WARN + kick temporaire
-  - 💡 Conseil : utilise une map avec timestamp des dernières commandes
-
-- [ ] **Tâche 97** : Limite la taille des messages
-  - Max 1024 bytes par ligne
-  - Sinon → `ERR 900` + ferme la connexion
-
-- [ ] **Tâche 98** : Gère les déconnexions brutales
-  - Si `conn.Write` échoue → supprime le joueur proprement
-  - 💡 Conseil : ne panique jamais, log et continue
-
-- [ ] **Tâche 99** : Graceful shutdown
-  - Capture `SIGINT` (Ctrl+C)
-  - Ferme toutes les connexions proprement
-  - 💡 Conseil : `signal.Notify` + channel
-
-✅ **Checkpoint** : serveur robuste et loggé.
+- [ ] **Tâche 91** : `log/slog` avec `NewJSONHandler` (JSON lines)
+- [ ] **Tâche 92** : Log connexions/déconnexions (IP + timestamp + username)
+- [ ] **Tâche 93** : Log chaque commande reçue
+- [ ] **Tâche 94** : Log chaque réponse envoyée (succès/erreur + code)
+- [ ] **Tâche 95** : Log changements d'état (item, NPC, quête)
+- [ ] **Tâche 96** : Anti-flood (> 20 cmd/s → `WARN` + kick)
+- [ ] **Tâche 97** : Limite 1024 bytes par ligne → `ERR 900` + fermeture
+- [ ] **Tâche 98** : Déconnexions brutales (échec `Write` → supprime le joueur, pas de panic)
+- [ ] **Tâche 99** : Graceful shutdown (`SIGINT` → ferme toutes les connexions)
 
 ---
 
-## 🎯 PHASE 10 : Makefile et README (1 jour)
+## 🎯 PHASE 9 : Makefile + README (1 jour)
 
-### Jour 22 : Build system
-
-- [ ] **Tâche 100** : Crée le `Makefile`
-  - Cibles : `build`, `run-server`, `run-client`, `run-client-gui`, `test`, `lint`, `clean`
-  - 💡 Conseil : `go build -o bin/server ./cmd/server`
-
-- [ ] **Tâche 101** : Teste toutes les cibles
-  - `make build` doit compiler
-  - `make test` doit lancer les tests
-  - `make lint` doit utiliser `golangci-lint`
-
-### Jour 22 : README
-
-- [ ] **Tâche 102** : Première ligne en italique
-  - `*This project has been created as part of the 42 curriculum by login1, login2*`
-
-- [ ] **Tâche 103** : Section Description
-  - Explique le projet en 2-3 paragraphes
-
-- [ ] **Tâche 104** : Section Instructions
-  - Comment installer, compiler, lancer
-
-- [ ] **Tâche 105** : Section Architecture
-  - Schéma de ton serveur (goroutines, channels, mutex)
-  - 💡 Conseil : fais un schéma ASCII ou utilise draw.io
-
-- [ ] **Tâche 106** : Section Protocol Implementation
-  - Liste toutes les déviations du RFC et justifie-les
-
-- [ ] **Tâche 107** : Section Combat System
-  - Formules de dégâts, initiative, commandes supplémentaires
-
-- [ ] **Tâche 108** : Section Quest System
-  - Mécaniques de progression, validation, récompenses
-
-- [ ] **Tâche 109** : Section World Design
-  - Carte (ASCII ou image), NPCs, items, boucles
-
-- [ ] **Tâche 110** : Section Server Logging
-  - Format, destinations, détection d'abus
-
-- [ ] **Tâche 111** : Section Group Contributions
-  - Qui a fait quoi (sois honnête)
-
-- [ ] **Tâche 112** : Section Building and Running
-  - Commandes Makefile détaillées
-
-- [ ] **Tâche 113** : Section Testing
-  - Comment tester le multijoueur, combat, quêtes
-
-- [ ] **Tâche 114** : Section Resources
-  - Liens vers docs Go, RFC, tutoriels
-  - Description de l'usage de l'IA
-
-✅ **Checkpoint** : README complet.
+- [ ] **Tâche 100** : `Makefile` avec `install`, `build`, `run-server`, `run-client`, `test`, `lint`, `clean`
+- [ ] **Tâche 101** : Teste chaque cible
+- [ ] **Tâche 102** : Ligne 1 README : `*This project has been created as part of the 42 curriculum by <login1>, <login2>*`
+- [ ] **Tâche 103** : Section **Description**
+- [ ] **Tâche 104** : Section **Instructions**
+- [ ] **Tâche 105** : Section **Architecture** — ⚠️ **ta partie** :
+  - Modèle de concurrence (1 goroutine / client, `RWMutex`, pattern helper + broadcast hors verrou)
+  - Schéma ASCII
+  - Justification Bubble Tea
+- [ ] **Tâche 106** : Section **Protocol Implementation** (déviations + justifications)
+- [ ] **Tâche 107** : Section **Combat System** (formules, initiative, DEFEND/FLEE)
+- [ ] **Tâche 108** : Section **Quest System** (progression, validation, récompenses)
+- [ ] **Tâche 109** : Section **World Design** — **rédigée par ton binôme**, tu la relis seulement
+- [ ] **Tâche 110** : Section **Server Logging** (format JSON, événements, anti-abus)
+- [ ] **Tâche 111** : Section **Group Contributions** :
+  - `login1` (toi) : serveur complet + CLI Bubble Tea + validation YAML
+  - `login2` (binôme) : GUI + world design (YAML complet) + tests d'intégration
+- [ ] **Tâche 112** : Section **Building and Running**
+- [ ] **Tâche 113** : Section **Testing**
+- [ ] **Tâche 114** : Section **Resources** (avec usage de l'IA décrit)
 
 ---
 
-## 🎯 PHASE 11 : Tests finaux et polish (2 jours)
+## 🎯 PHASE 10 : Tests finaux + polish (2 jours)
 
-### Jour 23 : Tests complets
-
-- [ ] **Tâche 115** : Teste tous les cas limites
-  - 2 joueurs prennent le même item en même temps
-  - Un joueur se déconnecte pendant un combat
-  - Commandes malformées (`MOVE`, `TAKE`, `CONNECT` sans args)
-  - Noms d'items avec espaces
-  - Très longs messages
-
-- [ ] **Tâche 116** : Teste avec les 2 clients (CLI + GUI)
-  - Vérifie qu'ils sont interchangeables
-  - 💡 Conseil : c'est une exigence du sujet
-
-- [ ] **Tâche 117** : Teste la détection d'abus
-  - Envoie 100 commandes/sec → le serveur doit survivre
-
-### Jour 24 : Polish
-
-- [ ] **Tâche 118** : Relis ton README
-  - Fait-le relire par quelqu'un qui ne connaît pas le projet
-
-- [ ] **Tâche 119** : Vérifie que tout compile proprement
-  - `go build ./...`
-  - `go vet ./...`
-  - `golangci-lint run`
-
-- [ ] **Tâche 120** : Commit final
-  - Message clair : "Final submission"
-  - Push sur le repo
-
-✅ **Checkpoint** : projet prêt à rendre 🎉
+- [ ] **Tâche 115** : 2 joueurs prennent le même item en même temps (`TAKE`)
+- [ ] **Tâche 116** : Déconnexion pendant un combat
+- [ ] **Tâche 117** : Commandes malformées : `MOVE`, `MOVE    `, `TAKE`, `CONNECT` sans arg → **aucun panic**
+- [ ] **Tâche 118** : Item multi-mots : `TAKE healing potion`
+- [ ] **Tâche 119** : Message > 1024 bytes → `ERR 900`
+- [ ] **Tâche 120** : 3 clients en parallèle avec `go run -race ./cmd/server`
+- [ ] **Tâche 121** : Test croisé serveur/CLI avec un autre groupe
+- [ ] **Tâche 122** : `go build`, `go vet`, `golangci-lint run` propres
+- [ ] **Tâche 123** : Commit final + push
+- [ ] **Tâche 124** : Prépare la modification à l'oral (ajout d'une commande en 5 min)
 
 ---
 
-## 📊 Récapitulatif du temps
+## 📊 Estimation de ton temps
 
 | Phase | Jours | Complexité |
-|-------|-------|------------|
-| 0. Préparation | 1 | ⭐ |
+|---|---|---|
+| 0. Préparation + sync YAML | 1 | ⭐ |
 | 1. Protocole | 2 | ⭐⭐ |
 | 2. Serveur minimal | 3 | ⭐⭐⭐ |
-| 3. Events/broadcast | 2 | ⭐⭐⭐⭐ |
-| 4. Monde YAML | 2 | ⭐⭐ |
-| 5. Combat/quêtes | 3 | ⭐⭐⭐⭐ |
-| 6. Groupes | 1 | ⭐⭐ |
-| 7. Client CLI | 2 | ⭐⭐ |
-| 8. Client GUI | 3 | ⭐⭐⭐⭐ |
-| 9. Logging | 2 | ⭐⭐⭐ |
-| 10. Makefile/README | 1 | ⭐ |
-| 11. Tests/polish | 2 | ⭐⭐ |
-| **TOTAL** | **~24 jours** | |
-
-💡 Conseil : si vous êtes 2, divisez-toi ainsi :
-- **Toi** : serveur + CLI + combat + quêtes + logging
-- **Ton binôme** : GUI + world design + groupes + README
+| 3. Mutex + events | 2 | ⭐⭐⭐⭐ |
+| **4. Chargement YAML + items** | **2** | **⭐⭐** |
+| 5. Combat + quêtes | 3 | ⭐⭐⭐⭐ |
+| 6. Groupes + chat | 2 | ⭐⭐ |
+| **7. CLI Bubble Tea** | **3-4** | **⭐⭐⭐⭐** |
+| 8. Logging | 2 | ⭐⭐⭐ |
+| 9. Makefile + README | 1 | ⭐ |
+| 10. Tests + polish | 2 | ⭐⭐ |
+| **TOTAL** | **~23-24 jours** | |
 
 ---
 
-## 🚨 Les 5 pièges mortels à éviter
+## 🚨 Les 7 pièges mortels (ton périmètre)
 
-1. **Ne pas utiliser de Scanner TCP** → commandes coupées = bugs incompréhensibles
-2. **Oublier les mutex** → crash "concurrent map writes"
-3. **Bloquer la goroutine principale** → serveur qui ne répond plus
-4. **Ne pas tester avec 2 clients dès le début** → tu découvres les bugs de concurrence trop tard
-5. **Coder le GUI trop tôt** → commence par le CLI, c'est plus simple à debugger
+1. **Oublier le mutex** → `concurrent map writes`. Teste avec `-race`.
+2. **Envoyer sous verrou** → serveur gelé par un client lent.
+3. **`defer Unlock` + `return` entre Lock et Unlock** → deadlock. Helpers courts uniquement.
+4. **`filtered_direction` vide dans `handleMove`** → panic `index out of range`.
+5. **Bubble Tea : bloquer dans `Update`** → CLI figé. Toute I/O via `tea.Cmd`.
+6. **Bubble Tea : `waitForLine` non ré-armé** → un seul message reçu.
+7. **`s.World` sous mutex** → contention inutile. Le monde est **statique**, aucun verrou.
+
+### 🆕 Piège spécifique YAML
+
+8. **Structs YAML incompatibles avec le binôme** → monde vide au chargement. **Synchronise le schéma en Phase 0** et fais un test de chargement **avant** d'implémenter les items/combat.
+
+---
+
+## 🎯 Checklist "prêt pour l'oral"
+
+- [ ] Expliquer pourquoi `s.World` n'a **pas** besoin de mutex
+- [ ] Montrer `tryRegisterPlayer` et pourquoi `sendOK` est **après** l'appel
+- [ ] Expliquer le pattern broadcast : `Lock → Unlock → RLock → RUnlock → sendEvent`
+- [ ] Décrire le flux Bubble Tea (`Init → Update → View`) et pourquoi `waitForLine` se ré-arme
+- [ ] Ajouter une commande `HELLO` en 5 min (`handleCommand` + `handleHello`)
+- [ ] Montrer où sont les logs JSON et le anti-flood
+- [ ] Expliquer ta **validation YAML** (exits, NPCs, items, quests)
+- [ ] Décrire **ta frontière** avec le binôme : il définit le monde, tu implémentes la **logique**
