@@ -416,8 +416,8 @@ func (s *Server) handleDrop(conn net.Conn, cmd *shared.Command) {
 
 func (s *Server) handleWho(conn net.Conn) {
 	s.PlayerMutex.RLock()
-	defer s.PlayerMutex.RUnlock()
 	playerLen := len(s.Player)
+	s.PlayerMutex.RUnlock()
 	s.sendOK(conn, fmt.Sprintf("players=%d", playerLen))
 	log.Printf("INFO Player number are:%d", playerLen)
 }
