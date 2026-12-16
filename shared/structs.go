@@ -21,3 +21,25 @@ type Event struct {
 	SubType string
 	Data    string
 }
+
+type Item struct {
+	Id          string
+	Name        string
+	Description string
+	obtainable  bool
+}
+
+type Items struct {
+	Type map[string]*Items
+}
+
+type NPC struct {
+	Name        string
+	Description string
+	Dialogue    []string
+	Stats       struct{}
+}
+
+type NPCS struct {
+	Type map[string]*NPC
+}

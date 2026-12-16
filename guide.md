@@ -19,7 +19,7 @@ Périmètre **strictement** :
 - [x] **Tâche 4** : Tour of Go
 - [x] **Tâche 5** : Arborescence (variante `cmd/server/pkg/`)
 - [x] **Tâche 6** : `go build ./...` passe
-- [ ] **Tâche 7** : Bubble Tea + Lipgloss + Bubbles installés
+- [x] **Tâche 7** : Bubble Tea + Lipgloss + Bubbles installés
   ```
   go get github.com/charmbracelet/bubbletea
   go get github.com/charmbracelet/lipgloss
@@ -41,7 +41,7 @@ Périmètre **strictement** :
 - [x] **Tâche 13** : `ParseCommand` (`SplitN(…, 3)` ✅)
 - [x] **Tâche 14** : `FormatResponse`
 - [x] **Tâche 15** : `FormatEvent`
-- [ ] **Tâche 16** : `shared/protocol_test.go` (5 cas par fonction)
+- [x] **Tâche 16** : `shared/protocol_test.go` (5 cas par fonction)
 
 ---
 
