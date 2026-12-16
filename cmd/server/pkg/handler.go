@@ -46,6 +46,8 @@ func (s *Server) handleCommand(conn net.Conn, cmd *shared.Command) {
 		s.handleInventory(conn)
 	case "DROP":
 		s.handleDrop(conn, cmd)
+	case "WHO":
+		s.handleWho(conn)
 	default:
 		log.Println("ERROR COMMAND NOT FOUND")
 		s.sendError(conn, shared.ErrConnectionFailed, "CONNECTION_FAILED")
@@ -408,6 +410,13 @@ func (s *Server) handleDrop(conn net.Conn, cmd *shared.Command) {
 	room.Items = append(room.Items, itemID)
 
 	// 6. Répondre
-	s.sendOK(conn, fmt.Sprintf("dropped=%s", s.World.Items.Type[itemID].Name))
+	s.sendOK(conn, fmt.Sprintf("dropped=%s\n", s.World.Items.Type[itemID].Name))
 	log.Printf("INFO: %s dropped %s (%s) in %s", player.Username, name, itemID, room.ID)
+}
+
+func (s *Server) handleWho(conn net.Conn) {
+	s.PlayerMutex.RLock()
+	defer s.PlayerMutex.RUnlock()
+	playerLen := len(s.Player)
+	s.sendOK(conn, fmt.Sprintf("players=%d", playerLen))
 }
