@@ -73,3 +73,13 @@ func isValidItem(item *shared.Item) bool {
 func FormatTake(all *shared.Items, item *shared.Item) string {
 	return fmt.Sprintf("OK taken=%s", item.Name)
 }
+
+func Remove[T comparable](l []T, item T) []T {
+	out := make([]T, 0)
+	for _, element := range l {
+		if element != item {
+			out = append(out, element)
+		}
+	}
+	return out
+}

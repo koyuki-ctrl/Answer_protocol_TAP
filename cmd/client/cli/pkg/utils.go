@@ -8,9 +8,9 @@ import (
 )
 
 var COMMANDS = strings.Join([]string{
-	"CONNECT", "SHOW", "CHAT", "LOOK", "MOVE",
+	"CONNECT", "WHO", "LOOK", "MOVE",
 	"TAKE", "DROP", "TALK", "ATTACK", "STATUS",
-	"QUEST", "QUESTS", "INVENTORY", "WHO",
+	"QUEST", "QUESTS", "INVENTORY", "CHAT",
 	"GROUP CREATE", "GROUP INVITE", "GROUP JOIN", "GROUP LEAVE",
 	"QUIT",
 }, "\n") + "\n"
