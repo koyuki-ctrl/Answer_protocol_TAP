@@ -419,4 +419,5 @@ func (s *Server) handleWho(conn net.Conn) {
 	defer s.PlayerMutex.RUnlock()
 	playerLen := len(s.Player)
 	s.sendOK(conn, fmt.Sprintf("players=%d", playerLen))
+	log.Printf("INFO Player number are:%d", playerLen)
 }
