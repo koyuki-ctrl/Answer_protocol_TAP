@@ -2,6 +2,7 @@ package pkg
 
 import (
 	"bufio"
+	"fmt"
 	"log"
 	"net"
 	"strings"
@@ -41,6 +42,8 @@ func (s *Server) handleCommand(conn net.Conn, cmd *shared.Command) {
 		s.handleQuit(conn)
 	case "TAKE":
 		s.handleTake(conn, cmd)
+	case "INVENTORY":
+		s.handleInventory(conn)
 	default:
 		log.Println("ERROR COMMAND NOT FOUND")
 		s.sendError(conn, shared.ErrConnectionFailed, "CONNECTION_FAILED")
@@ -250,12 +253,20 @@ func (s *Server) handleTake(conn net.Conn, cmd *shared.Command) {
 		return
 	}
 
-	name := strings.TrimSpace(cmd.Args[0])
-	if name == "" {
+	itm := cmd.Args[:]
+	var filtered_item []string
+
+	for _, itm := range itm {
+		itm = strings.TrimSpace(itm)
+		if itm != "" {
+			filtered_item = append(filtered_item, itm)
+		}
+	}
+	if filtered_item[0] == "" {
 		s.sendError(conn, shared.ErrItemNotFound, "ITEM_NOT_FOUND")
 		return
 	}
-
+	name := filtered_item[0]
 	// 2. Trouver la room du joueur
 	room, ok := s.World.Rooms[player.RoomID]
 	if !ok {
@@ -303,6 +314,22 @@ func (s *Server) handleTake(conn net.Conn, cmd *shared.Command) {
 	s.PlayerMutex.Unlock()
 
 	// 7. Répondre
-	s.sendOK(conn, FormatTake(s.World.Items, item))
+	s.sendOK(conn, fmt.Sprintf("taken=%s", item.Id))
 	log.Printf("INFO: %s took %s (%s) from %s", player.Username, item.Name, itemID, room.ID)
+}
+
+func (s *Server) handleInventory(conn net.Conn) {
+	s.PlayerMutex.RLock()
+	player, exists := s.connToPlayer[conn]
+	s.PlayerMutex.RUnlock()
+
+	if !exists {
+		s.sendError(conn, shared.ErrConnectionFailed, "CONNECTION_FAILED")
+		log.Printf("ERROR CONNECTION_FAILED\n")
+		return
+	}
+
+	iventory := player.Inventory
+	s.sendJSON(conn, iventory)
+	log.Printf("INFO Player %s Check Invetory:%s\n", player.Username, iventory)
 }
