@@ -44,6 +44,8 @@ func (s *Server) handleCommand(conn net.Conn, cmd *shared.Command) {
 		s.handleTake(conn, cmd)
 	case "INVENTORY":
 		s.handleInventory(conn)
+	case "DROP":
+		s.handleDrop(conn, cmd)
 	default:
 		log.Println("ERROR COMMAND NOT FOUND")
 		s.sendError(conn, shared.ErrConnectionFailed, "CONNECTION_FAILED")
@@ -332,4 +334,80 @@ func (s *Server) handleInventory(conn net.Conn) {
 	iventory := player.Inventory
 	s.sendJSON(conn, iventory)
 	log.Printf("INFO Player %s Check Invetory:%s\n", player.Username, iventory)
+}
+
+func (s *Server) handleDrop(conn net.Conn, cmd *shared.Command) {
+	s.PlayerMutex.RLock()
+	player, ok := s.connToPlayer[conn]
+	s.PlayerMutex.RUnlock()
+
+	if !ok {
+		s.sendError(conn, shared.ErrConnectionFailed, "CONNECTION_FAILED")
+		return
+	}
+
+	// 1. Récupérer l'argument
+	if len(cmd.Args) < 1 {
+		s.sendError(conn, shared.ErrItemNotFound, "ITEM_NOT_FOUND")
+		return
+	}
+
+	itm := cmd.Args[:]
+	var filtered_item []string
+
+	for _, itm := range itm {
+		itm = strings.TrimSpace(itm)
+		if itm != "" {
+			filtered_item = append(filtered_item, itm)
+		}
+	}
+	if filtered_item[0] == "" {
+		s.sendError(conn, shared.ErrItemNotFound, "ITEM_NOT_FOUND")
+		return
+	}
+	name := filtered_item[0]
+
+	// 2. Room actuelle du joueur
+	room, ok := s.World.Rooms[player.RoomID]
+	if !ok {
+		s.sendError(conn, shared.ErrConnectionFailed, "CONNECTION_FAILED")
+		return
+	}
+
+	// 3. Chercher l'item dans l'inventaire (par ID ou par Name)
+	s.PlayerMutex.Lock()
+	defer s.PlayerMutex.Unlock()
+
+	itemID := ""
+	for _, id := range player.Inventory {
+		itm, exists := s.World.Items.Type[id]
+		if !exists {
+			continue
+		}
+		if strings.EqualFold(itm.Name, name) || id == name {
+			itemID = id
+			break
+		}
+	}
+
+	if itemID == "" {
+		s.sendError(conn, shared.ErrItemNotFound, "ITEM_NOT_FOUND")
+		log.Printf("WARN: %s tried to drop %q (not in inventory)", player.Username, name)
+		return
+	}
+
+	// 4. Retirer de l'inventaire
+	for i, id := range player.Inventory {
+		if id == itemID {
+			player.Inventory = append(player.Inventory[:i], player.Inventory[i+1:]...)
+			break
+		}
+	}
+
+	// 5. Remettre dans la room ✅
+	room.Items = append(room.Items, itemID)
+
+	// 6. Répondre
+	s.sendOK(conn, fmt.Sprintf("dropped=%s", s.World.Items.Type[itemID].Name))
+	log.Printf("INFO: %s dropped %s (%s) in %s", player.Username, name, itemID, room.ID)
 }

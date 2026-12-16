@@ -127,9 +127,9 @@ Pattern **universel** à appliquer partout :
 
 - [X] **Tâche 45** : `items map[string]*Item` — **chaque item a un ID unique**
   - 💡 **Pas de duplication** : `TAKE` = déplacer l'ID, pas copier
-- [ ] **Tâche 46** : `TAKE` — cherche par ID **ou** nom d'affichage (multi-mots : `TAKE healing potion`)
-- [ ] **Tâche 47** : `DROP` — vérifie l'inventaire, sinon `ERR 404 ITEM_NOT_IN_INVENTORY`
-- [ ] **Tâche 48** : `INVENTORY` — `OK ["item.herbs", "item.bread"]`
+- [X] **Tâche 46** : `TAKE` — cherche par ID **ou** nom d'affichage (multi-mots : `TAKE healing potion`)
+- [X] **Tâche 47** : `DROP` — vérifie l'inventaire, sinon `ERR 404 ITEM_NOT_IN_INVENTORY`
+- [X] **Tâche 48** : `INVENTORY` — `OK ["item.herbs", "item.bread"]`
 - [ ] **Tâche 49** : `TALK` — dialogue NPC (rotation dans la liste `dialogue` du YAML)
 
 ✅ **Checkpoint** : items uniques, inventaire, NPCs fonctionnent avec le YAML de ton binôme.
