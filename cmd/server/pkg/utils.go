@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"log"
 	"net"
+	"strings"
 	"tap/shared"
 )
 
@@ -60,4 +61,15 @@ func (s *Server) unregisterPlayer(conn net.Conn) (string, string) {
 	delete(s.Player, p.Username)
 	delete(s.connToPlayer, conn)
 	return p.Username, p.RoomID
+}
+
+func isValidItem(item *shared.Item) bool {
+	if item == nil || len(strings.TrimSpace(item.Name)) == 0 {
+		return false
+	}
+	return true
+}
+
+func FormatTake(all *shared.Items, item *shared.Item) string {
+	return fmt.Sprintf("OK taken=%s", item.Name)
 }

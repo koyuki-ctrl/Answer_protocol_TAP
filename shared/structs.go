@@ -26,17 +26,18 @@ type Item struct {
 	Id          string
 	Name        string
 	Description string
-	obtainable  bool
+	Obtainable  bool
 }
 
 type Items struct {
-	Type map[string]*Items
+	Type map[string]*Item
 }
 
 type NPC struct {
 	Name        string
 	Description string
 	Dialogue    []string
+	Attackable  bool
 	Stats       struct{}
 }
 

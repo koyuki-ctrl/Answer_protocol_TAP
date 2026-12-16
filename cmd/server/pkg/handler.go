@@ -39,6 +39,8 @@ func (s *Server) handleCommand(conn net.Conn, cmd *shared.Command) {
 		s.handleMove(conn, cmd)
 	case "QUIT":
 		s.handleQuit(conn)
+	case "TAKE":
+		s.handleTake(conn, cmd)
 	default:
 		log.Println("ERROR COMMAND NOT FOUND")
 		s.sendError(conn, shared.ErrConnectionFailed, "CONNECTION_FAILED")
@@ -230,4 +232,77 @@ func (s *Server) handleQuit(conn net.Conn) {
 	for _, target := range leaveTarget {
 		s.sendEvent(target.Conn, "ROOM", "PRESENCE LEAVE", username)
 	}
+}
+
+func (s *Server) handleTake(conn net.Conn, cmd *shared.Command) {
+	s.PlayerMutex.RLock()
+	player, ok := s.connToPlayer[conn]
+	s.PlayerMutex.RUnlock()
+
+	if !ok {
+		s.sendError(conn, shared.ErrConnectionFailed, "CONNECTION_FAILED")
+		return
+	}
+
+	// 1. Extraire et valider l'argument
+	if len(cmd.Args) < 1 {
+		s.sendError(conn, shared.ErrItemNotFound, "ITEM_NOT_FOUND")
+		return
+	}
+
+	name := strings.TrimSpace(cmd.Args[0])
+	if name == "" {
+		s.sendError(conn, shared.ErrItemNotFound, "ITEM_NOT_FOUND")
+		return
+	}
+
+	// 2. Trouver la room du joueur
+	room, ok := s.World.Rooms[player.RoomID]
+	if !ok {
+		s.sendError(conn, shared.ErrConnectionFailed, "CONNECTION_FAILED")
+		return
+	}
+
+	// 3. Chercher l'item dans la room (par ID ou par Name)
+	itemID := ""
+	for _, id := range room.Items {
+		itm, exists := s.World.Items.Type[id]
+		if !exists {
+			continue
+		}
+		if strings.EqualFold(itm.Name, name) || id == name {
+			itemID = id
+			break
+		}
+	}
+
+	if itemID == "" {
+		s.sendError(conn, shared.ErrItemNotFound, "ITEM_NOT_FOUND")
+		log.Printf("WARN: %s tried to take %q (not in room %s)", player.Username, name, room.ID)
+		return
+	}
+
+	item := s.World.Items.Type[itemID]
+
+	// 4. Vérifier que l'item est prenable
+	if !isValidItem(item) || !item.Obtainable {
+		s.sendError(conn, shared.ErrItemNotFound, "ITEM_NOT_FOUND")
+		return
+	}
+
+	// 5. Retirer l'item de la room (une seule occurrence)
+	s.PlayerMutex.Lock()
+	for i, id := range room.Items {
+		if id == itemID {
+			room.Items = append(room.Items[:i], room.Items[i+1:]...)
+			break
+		}
+	}
+	// 6. Ajouter à l'inventaire du joueur
+	player.Inventory = append(player.Inventory, itemID)
+	s.PlayerMutex.Unlock()
+
+	// 7. Répondre
+	s.sendOK(conn, FormatTake(s.World.Items, item))
+	log.Printf("INFO: %s took %s (%s) from %s", player.Username, item.Name, itemID, room.ID)
 }

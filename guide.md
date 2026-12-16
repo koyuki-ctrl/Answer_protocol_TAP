@@ -125,7 +125,7 @@ Pattern **universel** à appliquer partout :
 
 ### Jour 10 : Items dynamiques (logique serveur)
 
-- [ ] **Tâche 45** : `items map[string]*Item` — **chaque item a un ID unique**
+- [X] **Tâche 45** : `items map[string]*Item` — **chaque item a un ID unique**
   - 💡 **Pas de duplication** : `TAKE` = déplacer l'ID, pas copier
 - [ ] **Tâche 46** : `TAKE` — cherche par ID **ou** nom d'affichage (multi-mots : `TAKE healing potion`)
 - [ ] **Tâche 47** : `DROP` — vérifie l'inventaire, sinon `ERR 404 ITEM_NOT_IN_INVENTORY`
