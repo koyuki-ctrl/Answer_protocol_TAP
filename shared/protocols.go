@@ -35,7 +35,7 @@ func FormatResponse(resp *Response) string {
 }
 
 func FormatEvent(evt *Event) string {
-    parts := []string{"EVT", evt.Type, evt.SubType, evt.Data}
-    result := strings.Join(parts, " ")
-    return strings.TrimSpace(result) + "\n"
+	parts := []string{"EVT", evt.Type, evt.SubType, evt.Data}
+	result := strings.Join(parts, " ")
+	return strings.TrimSpace(result) + "\n"
 }
